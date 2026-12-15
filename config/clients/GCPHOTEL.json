@@ -1,0 +1,62 @@
+{
+  "client": {
+    "code": "GCPHOTEL",
+    "name": "GCPHotel",
+    "country": "USA",
+    "city": "New York",
+    "timezone": "America/New_York",
+    "language": "en",
+    "data_folder": "GCPHOTEL",
+    "templates_folder": "accor",
+    "generated_folder": "GCPHOTEL",
+    "user": {
+      "initials": "GH",
+      "code": "GCP001"
+    },
+    "branding": {
+      "product_name": "GCP",
+      "product_subtitle": "Guest Communication Platform",
+      "primary_color": "#30364C",
+      "accent_color": "#00688C"
+    },
+    "data_provider": "demo"
+  },
+  "registration_cards": {
+    "enabled": true,
+    "correlative_prefix": "RC",
+    "public_base_url": "http://127.0.0.1:8510",
+    "country": "USA",
+    "require_signature": false
+  },
+  "modules": {
+    "dashboard": true,
+    "communications": true,
+    "guest_sms": true,
+    "confirmation_letters": true,
+    "registration_cards": true,
+    "history": true,
+    "templates": true,
+    "administration": true,
+    "settings": true,
+    "about": true,
+    "guest_transportation": true,
+    "flight_center": true,
+    "guest_folios": true,
+    "checkout": true,
+    "reports": true
+  },
+  "guest_sms": {
+    "sender_name": "GCP Hotel",
+    "allow_demo_numbers": true,
+    "default_country_code": "+1"
+  },
+  "document_types": {
+    "arrival_letter": true,
+    "departure_letter": true,
+    "confirmation_letter": true,
+    "registration_card": true
+  },
+  "reports": {
+    "property_code": "GCPHOTEL"
+  }
+}

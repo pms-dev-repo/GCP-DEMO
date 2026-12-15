@@ -1,0 +1,60 @@
+{
+    "client": {
+        "code": "sandy_lane",
+        "name": "Sandy Lane",
+        "timezone": "America/Barbados",
+        "language": "en",
+        "data_folder": "sandy_lane",
+        "templates_folder": "sandy_lane",
+        "generated_folder": "sandy_lane",
+        "data_provider": "ohip",
+        "user": {
+            "initials": "FD",
+            "code": "FD001"
+        },
+        "branding": {
+            "product_name": "GCP",
+            "product_subtitle": "Guest Communication Platform",
+            "primary_color": "#30364C",
+            "accent_color": "#00688C"
+        }
+    },
+    "modules": {
+        "dashboard": true,
+        "communications": true,
+        "guest_sms": true,
+        "guest_folios": true,
+        "templates": true,
+        "guest_transportation": false,
+        "reports": true,
+        "administration": true,
+        "confirmation_letters": true,
+        "registration_cards": false,
+        "checkout": false,
+        "flight_center": false,
+        "history": false,
+        "settings": false,
+        "about": false
+    },
+    "reports": {
+        "property_code": "SANDYL"
+    },
+    "ohip": {
+        "hotel_id": "SANDYL"
+    },
+    "front_desk": {
+        "opera_write_enabled": false,
+        "attachment_link_type": ""
+    },
+    "guest_sms": {
+        "sender_name": "Sandy Lane",
+        "default_country_code": "+1246",
+        "max_bulk_recipients": 100
+    },
+    "document_types": {
+        "arrival_letter": true,
+        "departure_letter": true,
+        "confirmation_letter": false,
+        "registration_card": false
+    }
+}

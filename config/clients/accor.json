@@ -1,0 +1,50 @@
+{
+  "client": {
+    "code": "accor",
+    "name": "Accor Peru",
+    "timezone": "America/Lima",
+    "language": "es",
+    "data_folder": "accor",
+    "templates_folder": "accor",
+    "generated_folder": "accor",
+    "user": {
+      "initials": "AC",
+      "code": "ACC001"
+    },
+    "branding": {
+      "product_name": "GCP",
+      "product_subtitle": "Guest Communication Platform",
+      "primary_color": "#30364C",
+      "accent_color": "#00688C"
+    }
+  },
+  "registration_cards": {
+    "enabled": true,
+    "correlative_prefix": "RC",
+    "public_base_url": "https://gcp-app.streamlit.app/",
+    "country": "Peru",
+    "require_signature": true
+  },
+  "modules": {
+    "dashboard": true,
+    "communications": false,
+    "guest_sms": true,
+    "confirmation_letters": true,
+    "registration_cards": true,
+    "history": true,
+    "templates": false,
+    "administration": true,
+    "settings": true,
+    "about": true
+  },
+  "guest_sms": {
+    "sender_name": "Accor Peru",
+    "allow_demo_numbers": false
+  },
+  "document_types": {
+    "arrival_letter": true,
+    "departure_letter": true,
+    "confirmation_letter": true,
+    "registration_card": true
+  }
+}

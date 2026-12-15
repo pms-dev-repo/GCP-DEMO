@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;font:14px system-ui;color:#30364c}canvas{display:block;width:100%;height:180px;border:1px solid #8792a3;border-radius:8px;touch-action:none;background:white;box-sizing:border-box}button{padding:9px 16px;margin:8px 8px 0 0;border:1px solid #8792a3;border-radius:6px;background:white;cursor:pointer}#use{background:#00688c;color:white}#status{margin:8px 0;font-size:13px}</style></head>
+<body><label for="pad">Draw your signature with your finger or mouse</label><canvas id="pad" width="900" height="300" aria-label="Handwritten signature"></canvas><button id="clear" type="button">Clear</button><button id="use" type="button">Use this signature</button><p id="status" role="status">Draw your signature, then select “Use this signature”.</p>
+<script>
+const pad=document.getElementById('pad'),ctx=pad.getContext('2d'),status=document.getElementById('status');let down=false,drawn=false;
+function send(type,data={}){window.parent.postMessage({isStreamlitMessage:true,type,...data},'*');}
+function value(v){send('streamlit:setComponentValue',{value:v,dataType:'json'});}
+function position(e){const r=pad.getBoundingClientRect();return[(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height];}
+function reset(){ctx.fillStyle='white';ctx.fillRect(0,0,pad.width,pad.height);ctx.strokeStyle='#111827';ctx.lineWidth=4;ctx.lineCap='round';drawn=false;value(null);status.textContent='Draw your signature, then select “Use this signature”.';}
+pad.addEventListener('pointerdown',e=>{down=true;pad.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...position(e));value(null);status.textContent='Signature changed. Select “Use this signature” when ready.';});
+pad.addEventListener('pointermove',e=>{if(!down)return;drawn=true;ctx.lineTo(...position(e));ctx.stroke();});
+pad.addEventListener('pointerup',()=>{down=false});pad.addEventListener('pointercancel',()=>{down=false});
+document.getElementById('clear').onclick=reset;
+document.getElementById('use').onclick=()=>{if(!drawn){status.textContent='Please draw your signature first.';return;}value(pad.toDataURL('image/png'));status.textContent='Signature ready. Complete the form and submit below.';};
+window.addEventListener('message',e=>{if(e.source!==window.parent||e.data.type!=='streamlit:render')return;send('streamlit:setFrameHeight',{height:285});});
+ctx.fillStyle='white';ctx.fillRect(0,0,pad.width,pad.height);ctx.strokeStyle='#111827';ctx.lineWidth=4;ctx.lineCap='round';
+send('streamlit:componentReady',{apiVersion:1});send('streamlit:setFrameHeight',{height:285});
+</script></body></html>

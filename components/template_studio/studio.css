@@ -1,0 +1,118 @@
+:root {
+  color-scheme: light;
+  font: 15px/1.48 system-ui, sans-serif;
+  /* The embedded editor mirrors the GCP shell theme in utils/styles.py. */
+  --gcp-navy: #101c37;
+  --gcp-navy-hover: #1d2c4c;
+  --gcp-navy-active: #0b1429;
+  --gcp-accent: #00688c;
+  --surface: #fff;
+  --page: #f5f6f8;
+  --text: #111827;
+  --line: #d9dde5;
+  --control-border: #b1bac9;
+  --muted: #4b5563;
+  --selected: #edf2fa;
+  color: var(--text);
+  background: transparent;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+#workspace {
+  display: grid;
+  grid-template-columns: minmax(175px, 0.75fr) minmax(280px, 1.25fr) minmax(250px, 1fr);
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+aside, .editor, .preview { min-width: 0; padding: 18px; }
+aside, .editor { border-right: 1px solid var(--line); }
+.editor { background: var(--surface); }
+h2 { margin: 0; font-size: 17px; line-height: 1.25; }
+.library-heading, .editor-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+label { display: block; font-size: 13px; font-weight: 650; margin: 10px 0 4px; }
+label span { font-weight: normal; color: var(--muted); }
+input, select, textarea, button { font: inherit; color: inherit; border-radius: 6px; }
+input, select, textarea { display: block; width: 100%; background: var(--surface); border: 1px solid var(--control-border); padding: 7px 9px; }
+textarea { min-height: 215px; resize: vertical; }
+button {
+  min-height: 42px;
+  border: 1px solid var(--control-border);
+  padding: 6px 12px;
+  background: var(--surface);
+  color: var(--gcp-navy);
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease;
+}
+button:hover:not(:disabled) { border-color: var(--gcp-navy-hover); background: var(--selected); }
+button:disabled { opacity: .55; cursor: default; }
+button.primary {
+  background: var(--gcp-navy);
+  border-color: var(--gcp-navy);
+  color: var(--surface);
+  box-shadow: 0 2px 6px rgba(16, 28, 55, .14);
+}
+button.primary:hover:not(:disabled) { background: var(--gcp-navy-hover); border-color: var(--gcp-navy-hover); }
+button.primary:active:not(:disabled) { background: var(--gcp-navy-active); border-color: var(--gcp-navy-active); }
+:focus-visible { outline: 2px solid var(--gcp-accent); outline-offset: 2px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.metadata, .insert { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.insert { grid-template-columns: minmax(0, 1fr) auto; }
+.metadata select { margin-top: 4px; }
+#library { padding: 0; margin: 14px 0 0; list-style: none; max-height: 470px; overflow-y: auto; }
+#library li { margin-bottom: 6px; }
+#library button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+#library [aria-current="true"] { background: var(--selected); border-color: var(--gcp-navy); }
+.detail { display: block; color: var(--muted); font-size: 12px; }
+.paper { margin-top: 14px; min-height: 335px; padding: 24px 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 3px 8px rgba(16, 28, 55, .08); font: 16px/1.6 Georgia, serif; overflow-wrap: anywhere; }
+.letterhead { text-align: center; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+#letter-logo { display: block; width: min(100%, 178px); height: auto; margin: 0 auto; }
+#property { color: var(--gcp-navy); letter-spacing: .07em; }
+#proof-title { margin: 16px 0 8px; }
+#proof-content { margin-top: 12px; white-space: pre-wrap; }
+mark { color: #673f10; background: #f7e6bf; }
+footer { border-top: 1px solid var(--line); padding-top: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+#issues, #message { font-size: 13px; min-height: 1.4em; margin: 5px 0; }
+.error { color: #922c2c; }
+dialog { border: 1px solid var(--line); border-radius: 12px; color: inherit; max-width: calc(100% - 24px); }
+dialog::backdrop { background: rgba(16, 28, 55, .34); }
+@media (max-width: 940px) {
+  #workspace { grid-template-columns: 1fr 1fr; }
+  aside { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); }
+  #library { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; max-height: 160px; }
+}
+.compact-tabs { display: none; }
+@media (max-width: 590px) {
+  #workspace { display: block; }
+  .compact-tabs { display: flex; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  .compact-tabs [aria-pressed="true"] { background: var(--selected); border-color: var(--gcp-navy); }
+  #workspace[data-view="editor"] .preview, #workspace[data-view="preview"] .editor { display: none; }
+  .editor { border-right: 0; }
+}
+
+.formatting { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
+.formatting label { flex: 1 1 80px; min-width: 0; margin: 0; }
+.formatting select { margin-top: 4px; }
+.marks { display: flex; gap: 4px; }
+.marks button { padding-inline: 8px; }
+.marks [aria-pressed="true"] { background: var(--selected); border-color: var(--gcp-navy); }
+#proof-content[data-font="serif"] { font-family: Georgia, serif; }
+#proof-content[data-font="sans-serif"] { font-family: system-ui, sans-serif; }
+#proof-content[data-font="monospace"] { font-family: ui-monospace, monospace; }
+#proof-content[data-color="navy"] { color: var(--gcp-navy); }
+#proof-content[data-color="blue"] { color: var(--gcp-accent); }
+#proof-content[data-color="gray"] { color: var(--muted); }
+.bold { font-weight: 700; }
+.italic { font-style: italic; }
+.underline { text-decoration: underline; }
+
+#pdf-status { margin: 0; font-size: 13px; color: var(--muted); }
+#pdf-panel { margin-top: 12px; }
+.pdf-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.pdf-actions a { color: var(--gcp-accent); font-weight: 650; }
+#pdf-pages { display: grid; gap: 8px; margin-top: 8px; }
+#pdf-pages img { display: block; width: 100%; height: auto; background: var(--surface); border: 1px solid var(--line); }
