@@ -1,114 +1,24 @@
-from __future__ import annotations
-
+from base64 import b64decode
 from datetime import date, datetime
 from io import BytesIO
-from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
-from zoneinfo import ZoneInfo
-from typing import Any
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches
 
-from components.guest_letter_templates import render_letter_email_batch, render_versioned_letter
 from modules.communications.page import render as render_communications
-from utils.state import get_selected_guest_ids
-from core.config import get_default_client_code, load_client_config
-from services.confirmation_letter_email_history import STORAGE_ERRORS, latest_acceptance
-from services.guest_letter_versions import generated_confirmation_reservations
+from services.demo import record, store
+from services.demo_documents import build_sandy_lane_letter_pdf
 from services.guest_letter_branding import LOGO, apply_classic_letterhead, use_classic_title
-from services.guest_letter_dates import format_guest_letter_date
-from services.guest_letter_service import build_guest_letter_context, render_guest_letter_docx
-from services.template_service import staff_scope
-from services.ohip_client import OhipError
-from services.ohip_config import OhipConfigurationError
-from services.document_service import generate_guest_document, generate_guest_pdf
-from services.email_service import send_guest_email
-from services.guest_service import (
-    filter_cancellations_by_date,
-    filter_confirmations_by_arrival_date,
-    get_available_cancellation_dates,
-    get_available_confirmation_dates,
-    load_guests,
-    load_room_type_descriptions,
-)
+from services.template_preview_pdf import render_pdf_pages
+from utils.state import get_selected_guest_ids
 
 
-def _init_state(guests: list[dict[str, Any]]) -> None:
-    st.session_state.setdefault("confirmation_documents", {})
-    st.session_state.setdefault("cancellation_documents", {})
-    st.session_state.setdefault("confirmation_sent", set())
-    st.session_state.setdefault("cancellation_sent", set())
-    for guest in guests:
-        communications = guest.get("communications", {})
-        guest_id = guest.get("id")
-        if communications.get("confirmation_letter") == "Sent":
-            st.session_state.confirmation_sent.add(guest_id)
-        if communications.get("cancellation_letter") == "Sent":
-            st.session_state.cancellation_sent.add(guest_id)
-
-
-def _status(guest: dict[str, Any], kind: str) -> str:
-    guest_id = guest["id"]
-    if kind == "confirmation":
-        if guest_id in st.session_state.confirmation_sent:
-            return "Sent"
-        if guest_id in st.session_state.confirmation_documents:
-            return "Generated"
-        original = guest.get("communications", {}).get("confirmation_letter", "Pending")
-    else:
-        if guest_id in st.session_state.cancellation_sent:
-            return "Sent"
-        if guest_id in st.session_state.cancellation_documents:
-            return "Generated"
-        original = guest.get("communications", {}).get("cancellation_letter", "Pending")
-    if not guest.get("email"):
-        return "Missing Email"
-    return original if original in {"Pending", "Generated", "Sent"} else "Pending"
-
-
-def _metric_cards(guests: list[dict[str, Any]], kind: str) -> None:
-    statuses = [_status(g, kind) for g in guests]
-    columns = st.columns(4)
-    labels = (
-        ("New reservations" if kind == "confirmation" else "New cancellations", len(guests)),
-        ("Generated", statuses.count("Generated")),
-        ("Sent", statuses.count("Sent")),
-        ("Pending", statuses.count("Pending") + statuses.count("Missing Email")),
-    )
-    for column, (label, value) in zip(columns, labels):
-        with column:
-            st.metric(label, value)
-
-
-def _render_list(guests: list[dict[str, Any]], kind: str) -> None:
-    if not guests:
-        st.info("No records found for the selected date.")
-        return
-
-    selected_key = f"selected_{kind}_guest"
-    valid_ids = {guest["id"] for guest in guests}
-    if st.session_state.get(selected_key) not in valid_ids:
-        st.session_state[selected_key] = guests[0]["id"]
-
-    left, right = st.columns([0.42, 0.58], gap="large")
-    with left:
-        st.markdown("### Reservations")
-        search = st.text_input("Search", key=f"search_{kind}", placeholder="Guest or confirmation number")
-        normalized = search.strip().lower()
-        shown = [g for g in guests if not normalized or normalized in str(g.get("full_name", "")).lower() or normalized in str(g.get("confirmation_number", "")).lower()]
-        for guest in shown:
-            status = _status(guest, kind)
-            label = f"{guest.get('full_name', 'Guest')}  ·  {guest.get('confirmation_number', '')}  ·  {status}"
-            if st.button(label, key=f"{kind}_{guest['id']}", use_container_width=True):
-                st.session_state[selected_key] = guest["id"]
-                st.rerun()
-
-    selected = next(g for g in guests if g["id"] == st.session_state[selected_key])
-    with right:
-        _render_detail(selected, kind)
+def format_guest_letter_date(value):
+    return value.strftime("%d %B %Y") if isinstance(value, date) else str(value or "")
 
 
 CONFIRMATION_TEMPLATES = {
@@ -123,22 +33,6 @@ def _confirmation_template_id(kind: str, template: str = "classic") -> str:
     if template != "classic":
         path += f"/{template}"
     return str(uuid5(NAMESPACE_URL, path))
-
-
-def _confirmation_card_statuses(guests: list[dict]) -> dict[str, str]:
-    template_ids = [
-        _confirmation_template_id(kind, template)
-        for kind in ("confirmation", "cancellation")
-        for template in (CONFIRMATION_TEMPLATES if kind == "confirmation" else ("classic",))
-    ]
-    try:
-        generated = generated_confirmation_reservations(guests, template_ids)
-    except (PermissionError, *STORAGE_ERRORS):
-        return {guest["id"]: "Status unavailable" for guest in guests}
-    return {
-        guest["id"]: "Generated" for guest in guests
-        if str(guest.get("reservation_id") or "").strip() in generated
-    }
 
 
 def _reference_confirmation(letter: str, context: dict[str, str]) -> tuple[str, bytes]:
@@ -157,7 +51,7 @@ def _reference_confirmation(letter: str, context: dict[str, str]) -> tuple[str, 
         )
         closing = (
             "Personalize Your Stay\nOur Reservations team can help you plan golf, spa, tennis "
-            "and dining before arrival. Please contact reservations@sandylane.com."
+            "and dining before arrival. Please contact reservations@example.invalid."
         )
         signature = "Kind regards,\nReservations\nSandy Lane"
 
@@ -195,225 +89,205 @@ def _reference_confirmation(letter: str, context: dict[str, str]) -> tuple[str, 
     return preview, output.getvalue()
 
 
-def _render_sandy_lane_letter(guest: dict[str, Any], kind: str) -> None:
-    client, _ = staff_scope("confirmation_letters")
-    if client not in {"sandy_lane", "GCPHOTEL"} or guest.get("client_code") != client or not guest.get("reservation_id"):
-        st.warning("An authorized Sandy Lane reservation is required.")
-        return
-    event, history_available = latest_acceptance(guest)
-    with st.container(border=True):
-        if event:
-            accepted = datetime.fromisoformat(event["accepted_at"]).astimezone(ZoneInfo("America/Barbados"))
-            status = "Guest email accepted" if event["reservation_recipient"] else "Email accepted for an alternate address"
-            st.success(f"Email status · {status} · {accepted:%d %b %Y %H:%M} Barbados time")
-        elif history_available:
-            st.info("Email status · No send recorded")
-        else:
-            st.info("Email status · No send recorded in this session")
-        if not history_available:
-            st.caption("Shared email history is unavailable.")
-    selected = "classic"
-    if kind == "confirmation":
-        selected = st.selectbox(
-            "Letter Template", list(CONFIRMATION_TEMPLATES),
-            format_func=CONFIRMATION_TEMPLATES.__getitem__,
-            key="sandy_lane_confirmation_template",
-        )
-    name, preview, generate = _sandy_lane_document(guest, kind, selected)
-    if selected == "classic":
-        st.caption(f"Template · Sandy Lane Classic · {name}")
-    render_versioned_letter(
-        guest, _confirmation_template_id(kind, selected), module="confirmation_letters",
-        letter_name=name, generate=generate, preview_text=preview,
-    )
+def _confirmation_kind(guest):
+    return "cancellation" if guest["reservation_status"] == "Cancelled" else "confirmation"
 
 
 def _sandy_lane_document(guest, kind, selected):
-    context = build_guest_letter_context(guest, load_client_config())
-    if kind == "confirmation" and (code := context["room_type"]):
-        try:
-            catalog = load_room_type_descriptions(get_default_client_code())
-        except (OhipError, OhipConfigurationError):
-            st.caption("Room type descriptions are unavailable. The OPERA code will be used.")
-        else:
-            context["room_type"] = catalog.get(code.upper(), code)
+    stay = guest["stay"]
+    context = {"guest_full_name": guest["full_name"], "confirmation_number": guest["confirmation_number"],
+               "arrival_date": stay["arrival_date"], "departure_date": stay["departure_date"],
+               "room_type": guest["room_type"]}
     if kind == "confirmation" and selected != "classic":
         preview, data = _reference_confirmation(selected, context)
-        return CONFIRMATION_TEMPLATES[selected], preview, lambda: data
-
-    reference = context["confirmation_number"]
-    arrival = format_guest_letter_date(context["arrival_date"])
-    departure = format_guest_letter_date(context["departure_date"])
-    greeting = f"Dear {context['guest_full_name'] or 'Guest'},"
+        return CONFIRMATION_TEMPLATES[selected], preview, data
+    detail = "confirmed" if kind == "confirmation" else "cancelled"
+    name = f"Reservation {'Confirmation' if kind == 'confirmation' else 'Cancellation'}"
+    lines = [f'Dear {guest["full_name"]},', f"Your reservation at Sandy Lane has been {detail}.",
+             f'Confirmation number: {guest["confirmation_number"]}',
+             f'Arrival: {format_guest_letter_date(stay["arrival_date"])}',
+             f'Departure: {format_guest_letter_date(stay["departure_date"])}']
     if kind == "confirmation":
-        name = "Reservation Confirmation"
-        message = "We are pleased to confirm your reservation at Sandy Lane."
-        room_type = context["room_type"]
-    else:
-        name = "Reservation Cancellation"
-        message = "We confirm that your reservation at Sandy Lane has been cancelled."
-        room_type = ""
-    details = "\n".join(
-        f"{label}: {value}" for label, value in (
-            ("Confirmation number", reference), ("Arrival", arrival),
-            ("Departure", departure), ("Room type", room_type),
-        ) if value
-    )
-    content = "\n\n".join(filter(None, (
-        greeting, message, details, "Kind regards,\nReservations\nSandy Lane",
-    )))
-    return name, content, lambda: render_guest_letter_docx({
-        "template_name": name, "subject": name, "content": content,
+        lines.append(f'Room type: {guest["room_type"]}')
+    lines.extend(("Kind regards,", "Reservations", "Sandy Lane"))
+    document = Document()
+    apply_classic_letterhead(document)
+    use_classic_title(document.add_paragraph(name))
+    for line in lines:
+        document.add_paragraph(line)
+    output = BytesIO()
+    document.save(output)
+    return name, "\n\n".join(lines), output.getvalue()
+
+
+def _versions(guest, template_id):
+    return store().setdefault("confirmation_versions", {}).setdefault((guest["id"], template_id), [])
+
+
+def _acceptances(guest):
+    return store().setdefault("confirmation_delivery", {}).setdefault(guest["id"], [])
+
+
+def _save_version(guest, template_id, name, text, docx_bytes, selected):
+    versions = _versions(guest, template_id)
+    versions.append({"docx": docx_bytes, "text": text, "name": name, "template": selected})
+    record("Generated confirmation", guest["full_name"], f"{name} · v{len(versions)}")
+
+
+def _send_confirmation(guest, template_id, version, recipient):
+    _acceptances(guest).insert(0, {
+        "template_id": template_id, "version": version, "recipient": recipient,
+        "reservation_recipient": recipient == guest["email"],
+        "accepted_at": datetime.now().isoformat(timespec="minutes"),
     })
+    record("Confirmation email", recipient, f'{guest["confirmation_number"]} · v{version}')
 
 
-def _confirmation_kind(guest):
-    return "cancellation" if str(guest.get("reservation_status", "")).upper() == "CANCELLED" else "confirmation"
+def _confirmation_card_statuses(guests):
+    versions = store().get("confirmation_versions", {})
+    return {guest["id"]: "Sent" if _acceptances(guest) else "Generated"
+            for guest in guests if _acceptances(guest) or any(key[0] == guest["id"] for key in versions)}
+
+
+def _render_email(guest, template_id, version, filename, key):
+    with st.container(border=True):
+        st.markdown("#### 3. Send by email")
+        st.caption(f"PDF attachment · Active version v{version}")
+        st.caption(filename)
+        recipient = st.text_input("Recipient Email", guest["email"], key=f"{key}_recipient").strip().lower()
+        confirmed = st.checkbox("I reviewed this letter and recipient", key=f"{key}_{recipient}_review")
+        allowed = recipient.count("@") == 1 and recipient.endswith("@example.invalid")
+        if st.button("Send email", key=f"{key}_send", disabled=not (allowed and confirmed)):
+            _send_confirmation(guest, template_id, version, recipient)
+            st.rerun()
+
+
+def _render_sandy_lane_letter(guest, kind):
+    event = next(iter(_acceptances(guest)), None)
+    with st.container(border=True):
+        if event:
+            st.success(f'Email status · Simulated · {event["accepted_at"]}')
+        else:
+            st.info("Email status · No send recorded")
+    selected = "classic"
+    if kind == "confirmation":
+        selected = st.selectbox("Letter Template", list(CONFIRMATION_TEMPLATES),
+                                format_func=CONFIRMATION_TEMPLATES.__getitem__,
+                                key="sandy_lane_confirmation_template")
+    template_id = _confirmation_template_id(kind, selected)
+    name, preview, docx_bytes = _sandy_lane_document(guest, kind, selected)
+    key = f'{guest["id"]}_{template_id}'
+    versions = _versions(guest, template_id)
+    with st.container(border=True):
+        st.markdown("#### 1. Prepare the letter")
+        st.text(guest["full_name"])
+        st.caption(" · ".join([name, guest["confirmation_number"],
+                               format_guest_letter_date(guest["stay"]["arrival_date"]),
+                               format_guest_letter_date(guest["stay"]["departure_date"])]))
+    if not versions:
+        if st.toggle("Preview personalized letter", key=f"{key}_draft_preview"):
+            with st.container(border=True):
+                st.text(preview)
+        if st.button("Generate Letter", type="primary", key=f"{key}_generate"):
+            _save_version(guest, template_id, name, preview, docx_bytes, selected)
+            st.rerun()
+        return
+    version = len(versions)
+    active = versions[-1]
+    filename = f'{guest["confirmation_number"]}-{selected}-v{version}'
+    st.caption(f"Active version · v{version}")
+    with st.expander("Word document and revisions"):
+        st.text(active["text"])
+        st.download_button("Download active Word document", active["docx"], f"{filename}.docx",
+                           key=f"{key}_docx", on_click="ignore")
+        if version > 1:
+            st.download_button("Download original Word document", versions[0]["docx"],
+                               f'{guest["confirmation_number"]}-{selected}-v1.docx',
+                               key=f"{key}_original", on_click="ignore")
+        if st.button("Regenerate from reservation", key=f"{key}_regenerate"):
+            _save_version(guest, template_id, name, preview, docx_bytes, selected)
+            st.rerun()
+        with st.form(f"{key}_revision", clear_on_submit=True):
+            upload = st.file_uploader("Upload the edited Word document", type=["docx"])
+            submitted = st.form_submit_button("Save revised document")
+        if submitted:
+            if not upload or upload.size > 5_000_000:
+                st.warning("Choose an edited DOCX up to 5 MB.")
+            else:
+                try:
+                    data = upload.getvalue()
+                    revised = Document(BytesIO(data))
+                    text = "\n\n".join(paragraph.text for paragraph in revised.paragraphs if paragraph.text)
+                    if not text:
+                        raise ValueError("Empty document")
+                except Exception:
+                    st.warning("Choose a readable Word document with letter text.")
+                else:
+                    _save_version(guest, template_id, name, text, data, selected)
+                    st.rerun()
+    st.markdown("#### 2. Review the letter")
+    if "pdf" not in active and st.button("Generate PDF preview", type="primary", key=f"{key}_pdf"):
+        active["pdf"] = build_sandy_lane_letter_pdf(name, active["text"], active["template"])
+        active["pages"] = [b64decode(page) for page in render_pdf_pages(active["pdf"])]
+    if "pdf" not in active:
+        st.caption(f"Generate the PDF for version {version} to review the layout and prepare the email.")
+        return
+    preview_col, email_col = st.columns([3, 2], gap="medium")
+    with preview_col:
+        st.image(active["pages"], width="stretch")
+        st.download_button("Download PDF", active["pdf"], f"{filename}.pdf",
+                           key=f"{key}_{version}_download", mime="application/pdf")
+    with email_col:
+        _render_email(guest, template_id, version, f"{filename}.pdf", f"{key}_{version}_email")
 
 
 def _render_confirmation_batch(guests):
-    has_confirmation = any(_confirmation_kind(guest) == "confirmation" for guest in guests)
-    labels = CONFIRMATION_TEMPLATES if has_confirmation else {"classic": "Reservation Cancellation"}
-    descriptions = {
-        "classic": "The existing Sandy Lane letterhead and reservation details.",
-        "customized": "The existing customized confirmation layout.",
-        "v2": "The existing Sandy Lane confirmation letter v2 layout.",
-    }
-
-    def resolve(guest, selected):
-        kind = _confirmation_kind(guest)
-        if kind == "cancellation":
-            return _confirmation_template_id(kind), "Reservation Cancellation", 1
-        return _confirmation_template_id(kind, selected), CONFIRMATION_TEMPLATES[selected], 1
-
-    def generate(guest, selected):
-        kind = _confirmation_kind(guest)
-        _, _, build = _sandy_lane_document(guest, kind, selected if kind == "confirmation" else "classic")
-        return build()
-
-    render_letter_email_batch(guests, labels, descriptions, resolve, generate, module="confirmation_letters")
-
-
-def _render_detail(guest: dict[str, Any], kind: str) -> None:
-    stay = guest.get("stay", {})
-    status = _status(guest, kind)
-    title = "Confirmation letter" if kind == "confirmation" else "Cancellation letter"
-    st.markdown(f"### {title}")
-    st.caption(f"Status: {status}")
-
-    a, b = st.columns(2)
-    with a:
-        st.write(f"**Guest:** {guest.get('full_name', '—')}")
-        st.write(f"**Confirmation:** {guest.get('confirmation_number', '—')}")
-        st.write(f"**Email:** {guest.get('email') or 'Missing email'}")
-        st.write(f"**Language:** {guest.get('preferred_language', guest.get('template', {}).get('language', 'English'))}")
-    with b:
-        st.write(f"**Arrival:** {stay.get('arrival_date', '—')}")
-        st.write(f"**Departure:** {stay.get('departure_date', '—')}")
-        st.write(f"**Room type:** {guest.get('room_type', '—')}")
-        if kind == "cancellation":
-            st.write(f"**Cancelled:** {guest.get('cancellation_date', '—')}")
-            st.write(f"**Reason:** {guest.get('cancellation_reason', '—')}")
-
-    if st.session_state.get("active_client_code") in {"sandy_lane", "GCPHOTEL"}:
-        _render_sandy_lane_letter(guest, kind)
+    st.markdown("#### Prepare confirmation letters by email")
+    selected = st.selectbox("Letter Template", list(CONFIRMATION_TEMPLATES),
+                            format_func=CONFIRMATION_TEMPLATES.__getitem__, key="sandy_batch_template")
+    st.dataframe([{"Guest": guest["full_name"], "Confirmation": guest["confirmation_number"],
+                   "Recipient": guest["email"]} for guest in guests], hide_index=True)
+    identity = (selected, tuple(guest["id"] for guest in guests))
+    if st.button("Generate Letters", type="primary", key="sandy_batch_generate"):
+        output = BytesIO()
+        deliveries = []
+        with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+            for guest in guests:
+                kind = _confirmation_kind(guest)
+                variant = selected if kind == "confirmation" else "classic"
+                template_id = _confirmation_template_id(kind, variant)
+                name, preview, docx_bytes = _sandy_lane_document(guest, kind, variant)
+                _save_version(guest, template_id, name, preview, docx_bytes, variant)
+                pdf = build_sandy_lane_letter_pdf(name, preview, variant)
+                archive.writestr(f'{guest["confirmation_number"]}.pdf', pdf)
+                deliveries.append((guest, template_id, len(_versions(guest, template_id))))
+        st.session_state.confirmation_batch = identity, output.getvalue(), deliveries, False
+    batch = st.session_state.get("confirmation_batch")
+    if not batch or batch[0] != identity:
         return
-
-    document_map = st.session_state.confirmation_documents if kind == "confirmation" else st.session_state.cancellation_documents
-    guest_id = guest["id"]
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        if st.button("Generate DOCX", key=f"generate_{kind}_{guest_id}", use_container_width=True):
-            try:
-                path = generate_guest_document(guest, document_kind=kind)
-                document_map[guest_id] = str(path)
-                st.success("Letter generated.")
-                st.rerun()
-            except Exception as exc:
-                st.error(str(exc))
-    with c2:
-        path_value = document_map.get(guest_id)
-        if path_value and Path(path_value).is_file():
-            path = Path(path_value)
-            st.download_button("Download DOCX", path.read_bytes(), file_name=path.name, key=f"download_{kind}_{guest_id}", use_container_width=True)
-        else:
-            st.button("Download DOCX", disabled=True, key=f"download_disabled_{kind}_{guest_id}", use_container_width=True)
-    with c3:
-        if st.button("Send Email", key=f"send_{kind}_{guest_id}", use_container_width=True, disabled=not bool(document_map.get(guest_id))):
-            if send_guest_email(guest):
-                target = st.session_state.confirmation_sent if kind == "confirmation" else st.session_state.cancellation_sent
-                target.add(guest_id)
-                st.success("Email sent successfully.")
-                st.rerun()
-            else:
-                st.error("The reservation does not have an email address.")
-
-    path_value = document_map.get(guest_id)
-    if path_value:
-        if st.button("Generate PDF", key=f"pdf_{kind}_{guest_id}"):
-            try:
-                pdf_path = generate_guest_pdf(path_value)
-                st.download_button("Download PDF", pdf_path.read_bytes(), file_name=pdf_path.name, key=f"pdf_download_{kind}_{guest_id}")
-            except Exception as exc:
-                st.error(str(exc))
-
-
-def _render_confirmation_workspace(guests: list[dict[str, Any]]) -> None:
-    selected_ids = get_selected_guest_ids()
-    if selected_ids:
-        selected = {guest["id"]: guest for guest in guests if guest["id"] in selected_ids}
-        if not selected:
-            return
-        if len(selected) > 1:
-            _render_confirmation_batch(list(selected.values()))
-            return
-        guest = next(iter(selected.values()))
-    else:
-        guest = next(
-            (guest for guest in guests if guest["id"] == st.session_state.selected_guest_id),
-            None,
-        )
-        if guest is None:
-            return
-    _render_sandy_lane_letter(guest, _confirmation_kind(guest))
-
-
-def render(guests: list[dict[str, Any]] | None = None) -> None:
-    client_code = st.session_state.get("active_client_code", get_default_client_code())
-    if guests is None:
-        guests = [{**guest, "client_code": client_code} for guest in load_guests(client_code)]
-    if client_code in {"sandy_lane", "GCPHOTEL"}:
-        render_communications(
-            guests, workspace=_render_confirmation_workspace, arrivals_only=True,
-            card_statuses=_confirmation_card_statuses,
-        )
+    st.download_button("Download letter PDFs", batch[1], "confirmation-letters.zip", mime="application/zip")
+    if batch[3]:
+        st.success("Batch email delivery simulated.")
         return
+    confirmed = st.checkbox("I reviewed the letters and recipients", key="sandy_batch_review")
+    if st.button("Send batch email", disabled=not confirmed, key="sandy_batch_send"):
+        for guest, template_id, version in batch[2]:
+            _send_confirmation(guest, template_id, version, guest["email"])
+        st.session_state.confirmation_batch = (*batch[:3], True)
+        st.rerun()
 
-    _init_state(guests)
 
-    st.markdown("## Confirmation Letters")
-    st.caption("Generate, review and send confirmation and cancellation letters.")
+def _render_confirmation_workspace(guests):
+    ids = get_selected_guest_ids()
+    selected = [guest for guest in guests if guest["id"] in ids]
+    if len(selected) > 1:
+        _render_confirmation_batch(selected)
+        return
+    guest = next((guest for guest in guests if guest["id"] == st.session_state.selected_guest_id), None)
+    if guest:
+        _render_sandy_lane_letter(guest, _confirmation_kind(guest))
 
-    confirmation_tab, cancellation_tab = st.tabs(["Confirmation", "Cancellation"])
 
-    with confirmation_tab:
-        dates = get_available_confirmation_dates(guests)
-        if not dates:
-            st.info("No arrival dates are available.")
-        else:
-            selected_date = st.selectbox("Arrival Date", dates, format_func=lambda value: value.strftime("%d %b %Y"), key="confirmation_arrival_date")
-            filtered = filter_confirmations_by_arrival_date(guests, selected_date)
-            _metric_cards(filtered, "confirmation")
-            st.divider()
-            _render_list(filtered, "confirmation")
-
-    with cancellation_tab:
-        dates = get_available_cancellation_dates(guests)
-        if not dates:
-            st.info("No cancellation dates are available.")
-        else:
-            selected_date = st.selectbox("Cancellation Date", dates, format_func=lambda value: value.strftime("%d %b %Y"), key="cancellation_date")
-            filtered = filter_cancellations_by_date(guests, selected_date)
-            _metric_cards(filtered, "cancellation")
-            st.divider()
-            _render_list(filtered, "cancellation")
+def render(guests):
+    render_communications(guests, workspace=_render_confirmation_workspace, arrivals_only=True,
+                          card_statuses=_confirmation_card_statuses)

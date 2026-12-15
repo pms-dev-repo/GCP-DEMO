@@ -1,4 +1,4 @@
-"""Property-scoped persistent templates. All access is through staff permissions."""
+"""Property-scoped templates kept in demo session memory."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -7,7 +7,31 @@ from uuid import uuid4
 
 from core.config import load_client_config, get_clients_for_hotel_id
 from services.auth_service import current_user, module_allowed
-from services.database import get_supabase
+from services.demo import record, store
+
+
+DEFAULT_BODIES = {
+    "Arrival": "Dear {{guest_name}}, welcome to {{hotel_name}}. We look forward to your arrival on {{arrival_date}}.",
+    "Departure": "Dear {{guest_name}}, thank you for your stay at {{hotel_name}}. Your departure is on {{departure_date}}.",
+    "Confirmation": "Dear {{guest_name}}, we have confirmed reservation {{confirmation_number}} at {{hotel_name}} from {{arrival_date}} to {{departure_date}}.",
+    "Cancellation": "Dear {{guest_name}}, reservation {{confirmation_number}} at {{hotel_name}} has been cancelled.",
+}
+
+
+def _templates(client):
+    return store(client).setdefault("studio_templates", {
+        kind.lower(): {"id": kind.lower(), "name": f"{kind} Letter", "category": kind,
+                       "status": "Active", "subject": f"{kind} Letter", "content": content,
+                       "version": 1, "language": "English", "formatting": {}}
+        for kind, content in DEFAULT_BODIES.items()
+    })
+
+
+def active_letter_template(kind):
+    candidates = [row for row in list_templates()
+                  if row["category"].casefold() == kind.casefold() and row["status"] == "Active"]
+    latest = max(candidates, key=lambda row: row.get("updated_at", ""), default=None)
+    return latest["content"] if latest else DEFAULT_BODIES[kind]
 
 
 def staff_scope(module: str) -> tuple[str, str]:
@@ -21,7 +45,7 @@ def staff_scope(module: str) -> tuple[str, str]:
 
 def list_templates() -> list[dict]:
     client, _ = staff_scope("templates")
-    return get_supabase().table("communication_templates").select("*").eq("client_code", client).order("name").execute().data or []
+    return sorted(_templates(client).values(), key=lambda row: row["name"].casefold())
 
 
 STYLE_FONTS = ("default", "serif", "sans-serif", "monospace")
@@ -81,14 +105,16 @@ def save_template(values: dict, template_id: str | None = None, expected_version
                                    for left, right in formatting[key] if left < end and right > start]
         fields["formatting"] = validate_formatting(formatting, fields["content"])
     fields.update(updated_by=actor, updated_at=datetime.now(timezone.utc).isoformat())
-    query = get_supabase().table("communication_templates")
-    if template_id:
-        result = query.update({**fields, "version": expected_version + 1}).eq("client_code", client).eq("id", template_id).eq("version", expected_version).execute()
-    else:
-        result = query.insert({**fields, "id": str(uuid4()), "client_code": client, "version": 1}).execute()
-    if not result.data:
-        raise ValueError("This template changed in another session. Reload it before saving.")
-    return result.data[0]
+    templates = _templates(client)
+    if template_id is not None and (
+        template_id not in templates or templates[template_id]["version"] != expected_version
+    ):
+        raise ValueError("This template changed. Reopen it before saving.")
+    template_id = template_id or str(uuid4())
+    row = {**fields, "id": template_id, "client_code": client, "version": expected_version + 1}
+    templates[template_id] = row
+    record("Saved template", "Property workspace", fields["name"], client)
+    return row
 
 
 def render_template(content: str, values: dict, *, strict: bool = True) -> str:
@@ -138,7 +164,7 @@ def preview_values(property_name: str) -> dict[str, str]:
         "hotel_name": property_name, "property_name": property_name, "confirmation_number": "EXAMPLE",
         "arrival_date": "10 October 2026", "departure_date": "15 October 2026",
         "room_number": "101", "room_type": "Sample room type", "salutation": "Mx",
-        "letter_date": "5 October 2026", "eta": "15:00", "email": "guest@example.com",
+        "letter_date": "5 October 2026", "eta": "15:00", "email": "guest@example.invalid",
         "cancellation_date": "5 October 2026", "cancellation_reason": "Sample reason",
         "guest_link": "[Sample private link]", "purpose": "Sample guest communication",
         "expires_at": "Sample expiry date",

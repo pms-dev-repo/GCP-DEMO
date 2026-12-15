@@ -101,6 +101,9 @@ def _render_branding() -> None:
 
 
 def _render_hotel_selector() -> None:
+    if st.session_state.get("active_page") == "guest_transportation" and not st.session_state.get("original_planner"):
+        st.markdown('<div class="gcp-hotel-selector-label">DEMO PROPERTY</div><div style="color:white">GCP Hotel · New York</div>', unsafe_allow_html=True)
+        return
     user = current_user()
     clients = get_clients_for_hotel_id(user.hotel_id) if user else []
 
@@ -196,7 +199,7 @@ def render_sidebar() -> None:
     ):
         modules = sections.get(section_key, [])
         if section_key == "front_desk":
-            ordering = {"registration_cards": 0, "checkout": 1, "communications": 2}
+            ordering = {"registration_cards": 0, "communications": 1}
             modules = sorted(modules, key=lambda item: ordering.get(item.key, 99))
         if not modules:
             continue
@@ -223,8 +226,6 @@ def render_sidebar() -> None:
     if user:
         st.markdown('<div class="gcp-sidebar-divider"></div>', unsafe_allow_html=True)
         st.caption(f"{user.full_name} · {user.role}")
-        if not st.session_state.get("_demo_auto_access") and st.button(
-            "Sign out", use_container_width=True, key="gcp_sign_out",
-        ):
+        if st.button("Sign out", use_container_width=True, key="gcp_sign_out"):
             sign_out()
             st.rerun()

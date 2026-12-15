@@ -11,6 +11,8 @@ import streamlit as st
 
 from core.config import get_active_client_code, load_client_config, module_enabled
 from modules.reports.service import load_daily_figures
+from modules.dashboard import performance
+from services.demo_dashboard import business_date
 from services.guest_transportation_service import load_transportation_guests
 
 
@@ -84,11 +86,6 @@ MODULE_META: dict[str, dict[str, str]] = {
         "icon": "🚐",
         "title": "Guest Transportation",
         "description": "Daily pickups, drop-offs and transfer operations",
-    },
-    "flight_center": {
-        "icon": "✈",
-        "title": "Flight Center",
-        "description": "Search airlines, airports, cities, countries and routes",
     },
     "history": {
         "icon": "◷",
@@ -319,7 +316,7 @@ def _render_daily_figures(client_code: str) -> None:
         columns=list(columns),
     ).rename(columns=columns)
     st.caption(f"Business date: {business_date}")
-    if client_code == "sandy_lane":
+    if module_enabled("guest_transportation", load_client_config(client_code)):
         # Match the Daily Planner's occupancy formula: Expected In House Rooms / 114.
         totals = frame.set_index("Metric")["Expected In House"]
         persons = totals.get("Persons")
@@ -336,8 +333,8 @@ def render(guests: list[dict[str, Any]] | None = None) -> None:
     guests = guests or []
     client_code = get_active_client_code()
     config = load_client_config(client_code)
-    client = config.get("client", {})
-    hotel_name = str(client.get("name") or "Property")
+    anchor = business_date(_hotel_now(config).date())
+    hotel_name = "GCP Hotel"
     greeting = _hotel_greeting(config)
 
     st.markdown(
@@ -346,15 +343,22 @@ def render(guests: list[dict[str, Any]] | None = None) -> None:
             <div>
                 <div class="dashboard-eyebrow">EXECUTIVE WORKSPACE</div>
                 <h1>{escape(greeting)}, {escape(hotel_name)}</h1>
-                <p>Your active modules and today's operational workload in one place.</p>
+                <p>Business Date · {anchor:%B %d, %Y} · 200 rooms &middot; {escape(config['client']['name'])}</p>
             </div>
-            <div class="dashboard-property-chip">● Live property</div>
+            <div class="dashboard-property-chip">● Demo Data</div>
         </section>
         """,
         unsafe_allow_html=True,
     )
 
-    _render_daily_figures(client_code)
+    performance.render(anchor, client_code, guests)
+    with st.expander("Daily Figures · separate 114-room planner sample"):
+        _render_daily_figures(client_code)
+    with st.expander("Operational modules & management tools · module samples"):
+        _render_modules(client_code, config, guests)
+
+
+def _render_modules(client_code, config, guests):
 
     operational: list[tuple[str, list[tuple[str, int, str]]]] = []
     if module_enabled("communications", config):
@@ -373,18 +377,6 @@ def render(guests: list[dict[str, Any]] | None = None) -> None:
         operational.append(
             ("guest_transportation", _transportation_metrics(transportation_guests))
         )
-    if module_enabled("flight_center", config):
-        operational.append(
-            (
-                "flight_center",
-                [
-                    ("Airlines", 0, "generated"),
-                    ("Airports", 0, "arrival"),
-                    ("Routes", 0, "sent"),
-                ],
-            )
-        )
-
     if operational:
         st.markdown('<div class="dashboard-section-title">Operational modules</div>', unsafe_allow_html=True)
         columns = st.columns(min(len(operational), 3), gap="large")

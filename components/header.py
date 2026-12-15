@@ -83,6 +83,8 @@ def render_header() -> None:
     branding = client.get("branding", {})
 
     timezone_name = str(client.get("timezone") or config.get("timezone") or "UTC")
+    if st.session_state.get("active_page") == "guest_transportation" and not st.session_state.get("original_planner"):
+        timezone_name = "America/New_York"
 
     try:
         local_now = datetime.now(ZoneInfo(timezone_name))
@@ -98,7 +100,7 @@ def render_header() -> None:
     user = current_user()
     profile_html = ""
     help_html = ""
-    show_help = user is not None and client.get("code") == "sandy_lane"
+    show_help = user is not None
     if show_help:
         help_html = (
             '<button type="button" class="gcp-header-help" aria-label="Help" '

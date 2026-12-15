@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import timedelta
 
 import streamlit as st
 
-BARBADOS_TIMEZONE = ZoneInfo("America/Barbados")
+from services.demo import today
 
 
 def _set_quick_filter(option: str, days: int) -> None:
-    today = datetime.now(BARBADOS_TIMEZONE).date()
-    start_date = today if option == "Today" else today + timedelta(days=1)
+    business_date = today()
+    start_date = business_date if option == "Today" else business_date + timedelta(days=1)
     end_date = start_date + timedelta(days=days - 1)
 
     st.session_state.filter_quick_option = option

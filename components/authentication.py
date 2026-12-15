@@ -1,121 +1,9 @@
-from __future__ import annotations
-
 from base64 import b64encode
-from datetime import datetime, timedelta
-from time import sleep
 
-import extra_streamlit_components as stx
 import streamlit as st
 
 from core.config import BASE_DIR
-from services.auth_service import (
-    AUTH_COOKIE_DAYS,
-    AUTH_COOKIE_NAME,
-    AuthenticationError,
-    current_user,
-    request_password_reset,
-    restore_session_from_cookie,
-    sign_in,
-    update_password,
-    verify_email_token,
-)
-
-
-AUTH_COOKIE_PROBE_KEY = "auth_cookie_probe_complete"
-AUTH_COOKIE_PROBE_SECONDS = 0.45
-
-
-def _sync_browser_session(cookie_manager: stx.CookieManager) -> None:
-    if st.session_state.pop("auth_cookie_to_delete", False):
-        cookie_manager.delete(AUTH_COOKIE_NAME, key="gcp_delete_auth_cookie")
-    cookie_value = st.session_state.pop("auth_cookie_to_set", None)
-    if cookie_value:
-        cookie_manager.set(
-            AUTH_COOKIE_NAME,
-            cookie_value,
-            key="gcp_set_auth_cookie",
-            path="/",
-            expires_at=datetime.now() + timedelta(days=AUTH_COOKIE_DAYS),
-            secure=True,
-            same_site="strict",
-        )
-
-
-def _should_wait_for_browser_session(
-    cookie_value: str,
-    token_hash: str,
-    probe_complete: bool,
-) -> bool:
-    """Allow the browser component one render to return its cookie value."""
-    return not cookie_value and not token_hash and not probe_complete
-
-
-def _render_session_loading() -> None:
-    st.markdown(
-        """
-        <style>
-        .stApp:has(.gcp-session-loading-marker){
-            background:#f7f9fc;
-        }
-        .stApp:has(.gcp-session-loading-marker) [data-testid="stHeader"],
-        .stApp:has(.gcp-session-loading-marker) [data-testid="stSidebar"],
-        .stApp:has(.gcp-session-loading-marker) [data-testid="stToolbar"]{
-            display:none !important;
-        }
-        .stApp:has(.gcp-session-loading-marker) [data-testid="stMainBlockContainer"]{
-            display:flex;
-            min-height:100vh;
-            align-items:center;
-            justify-content:center;
-            padding:0;
-        }
-        .gcp-session-loading{
-            display:flex;
-            flex-direction:column;
-            align-items:center;
-            gap:15px;
-            color:#101c37;
-        }
-        .gcp-session-loading-logo{
-            font-size:42px;
-            font-weight:800;
-            letter-spacing:3px;
-        }
-        .gcp-session-loading-bar{
-            width:112px;
-            height:3px;
-            overflow:hidden;
-            border-radius:999px;
-            background:#e1e6ee;
-        }
-        .gcp-session-loading-bar::after{
-            display:block;
-            width:45%;
-            height:100%;
-            border-radius:inherit;
-            background:#d4ae38;
-            content:"";
-            animation:gcp-session-loading 1s ease-in-out infinite;
-        }
-        .gcp-session-loading-copy{
-            color:#7a8495;
-            font-size:12px;
-            letter-spacing:.3px;
-        }
-        @keyframes gcp-session-loading{
-            from{transform:translateX(-110%)}
-            to{transform:translateX(245%)}
-        }
-        </style>
-        <span class="gcp-session-loading-marker"></span>
-        <div class="gcp-session-loading">
-            <div class="gcp-session-loading-logo">GCP</div>
-            <div class="gcp-session-loading-bar"></div>
-            <div class="gcp-session-loading-copy">Restoring secure session…</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+from services.auth_service import current_user
 
 
 def _apply_auth_styles() -> None:
@@ -385,7 +273,7 @@ def _render_brand_panel() -> None:
         '<div class="gcp-auth-eyebrow">Hospitality operations</div>'
         '<div class="gcp-auth-brand-title">Guest communication, beautifully coordinated.</div>'
         '<div class="gcp-auth-brand-copy">A secure workspace for hotel teams to manage guest communications, documents and daily operations.</div>'
-        '<div class="gcp-auth-property"><span class="gcp-auth-property-dot"></span>SANDY LANE · PRODUCTION</div>',
+        '<div class="gcp-auth-property"><span class="gcp-auth-property-dot"></span>GCP · COMMERCIAL DEMO</div>',
         unsafe_allow_html=True,
     )
 
@@ -407,124 +295,36 @@ def _render_footer() -> None:
     )
 
 
-def _render_password_setup(token_hash: str, token_type: str) -> None:
-    _render_form_header(
-        "Set your password",
-        "Create a secure password to complete access to your GCP account.",
-    )
-    if not st.session_state.get("auth_recovery_access_token"):
-        st.info(
-            "For your security, continue manually before this one-time link "
-            "is verified."
-        )
-        if st.button(
-            "Continue",
-            type="primary",
-            use_container_width=True,
-            key="verify_auth_email_link",
-        ):
-            try:
-                verify_email_token(token_hash, token_type)
-            except AuthenticationError as exc:
-                st.error(str(exc))
-            else:
-                st.rerun()
-        if st.button("Back to sign in", key="leave_auth_email_link"):
-            st.query_params.pop("token_hash", None)
-            st.query_params.pop("type", None)
-            st.rerun()
-        _render_footer()
-        return
-
-    with st.form("password_setup"):
-        password = st.text_input("New password", type="password")
-        confirmation = st.text_input("Confirm password", type="password")
-        submitted = st.form_submit_button(
-            "Save password",
-            type="primary",
-            use_container_width=True,
-        )
-    if submitted:
-        if password != confirmation:
-            st.error("Passwords do not match.")
-            return
-        try:
-            update_password(password)
-        except AuthenticationError as exc:
-            st.error(str(exc))
-            return
-        st.session_state.auth_password_updated = True
-        st.query_params.clear()
-        st.rerun()
-    _render_footer()
-
-
 def _render_login() -> None:
     _render_form_header(
         "Welcome back",
-        "Sign in with your PMS Consulting work account.",
+        "Sign in with the prefilled fictitious account.",
     )
-    if st.session_state.pop("auth_password_updated", False):
-        st.success("Password saved. You can now sign in.")
     login_tab, reset_tab = st.tabs(["Sign in", "Forgot password"])
     with login_tab:
-        with st.form("gcp_login"):
-            email = st.text_input("Work email")
-            password = st.text_input("Password", type="password")
+        with st.form("gcp_login", clear_on_submit=True):
+            st.text_input("Work email", "staff@example.invalid", disabled=True)
+            st.text_input("Password", "demo", type="password", disabled=True)
             submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
         if submitted:
-            try:
-                sign_in(email, password)
-            except AuthenticationError as exc:
-                st.error(str(exc))
-            else:
-                st.success("Signed in. Loading your workspace…")
+            st.session_state.demo_authenticated = True
+            st.rerun()
     with reset_tab:
         with st.form("gcp_password_reset"):
-            email = st.text_input("Work email", key="reset_email")
+            st.text_input("Work email", "staff@example.invalid", key="reset_email", disabled=True)
             submitted = st.form_submit_button("Send recovery email", use_container_width=True)
         if submitted:
-            try:
-                request_password_reset(email)
-            except AuthenticationError as exc:
-                st.error(str(exc))
-            else:
-                st.success("If the account exists, a recovery email has been sent.")
+            st.success("Recovery email simulated for the demo account.")
     _render_footer()
 
 
 def render_auth_gate() -> bool:
-    cookie_manager = stx.CookieManager(key="gcp_auth_cookie_manager")
-    _sync_browser_session(cookie_manager)
-    token_hash = str(st.query_params.get("token_hash", "")).strip()
-    token_type = str(st.query_params.get("type", "")).strip()
-    user = current_user()
-    if not user:
-        cookie_value = str(cookie_manager.get(AUTH_COOKIE_NAME) or "")
-        if _should_wait_for_browser_session(
-            cookie_value,
-            token_hash,
-            bool(st.session_state.get(AUTH_COOKIE_PROBE_KEY)),
-        ):
-            st.session_state[AUTH_COOKIE_PROBE_KEY] = True
-            _render_session_loading()
-            # The cookie manager is a browser component. Its first Python value
-            # is an empty default; a short, one-time rerun gives the browser
-            # enough time to return the actual cookie without flashing login.
-            sleep(AUTH_COOKIE_PROBE_SECONDS)
-            st.rerun()
-        user = restore_session_from_cookie(cookie_value)
-        _sync_browser_session(cookie_manager)
-    if user:
+    if current_user():
         return True
     _apply_auth_styles()
     brand_col, form_col = st.columns([1.08, 0.92], gap=None)
     with brand_col:
         _render_brand_panel()
     with form_col:
-        if token_hash:
-            _render_password_setup(token_hash, token_type)
-        else:
-            _render_login()
-    _sync_browser_session(cookie_manager)
+        _render_login()
     return False

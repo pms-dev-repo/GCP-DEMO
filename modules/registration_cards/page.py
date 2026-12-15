@@ -7,15 +7,13 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import streamlit as st
 
 from core.config import get_default_client_code, load_client_config
-from services.email_service import send_registration_card_email
 from services.guest_service import load_guests, _parse_guest_date
 from services.registration_card_service import (
-    RegistrationCardError,
     create_or_get_registration_card,
     list_registration_cards,
-    retry_final_document,
+    send_registration_card_email,
 )
-from services.registration_card_documents import download_card_pdf
+from services.demo_documents import build_registration_pdf
 
 
 def _hotel_today(config: dict[str, Any]) -> date:
@@ -79,7 +77,7 @@ def _matches(guest: dict[str, Any], term: str) -> bool:
 def _cards_by_guest(
     cards: list[dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """Build an in-memory lookup and avoid one Supabase query per guest."""
+    """Build an in-memory lookup and index the property snapshot by guest."""
     lookup: dict[str, dict[str, Any]] = {}
     for card in cards:
         guest_id = str(card.get("guest_id") or "")
@@ -230,22 +228,21 @@ def _render_summary(
                 ),
                 use_container_width=True,
             ):
-                try:
-                    with st.spinner("Simulating guest email..."):
-                        sent = send_registration_card_email(guest, card)
-                except RegistrationCardError as exc:
-                    st.error(str(exc))
+                with st.spinner("Sending guest form..."):
+                    sent = send_registration_card_email(guest, card)
+
+                if sent:
+                    st.success(
+                        f"Demo email sent to {guest['email']}.",
+                        icon="📧",
+                    )
+                    st.rerun()
                 else:
-                    if sent:
-                        st.toast(f"Email simulated for {guest['email']}.", icon="📧")
-                        st.rerun()
                     st.error("The guest does not have an email address.")
 
-            st.link_button(
-                "3. Open Guest Form",
-                card["public_url"],
-                use_container_width=True,
-            )
+            if st.button("3. Open Guest Form", key=f"open_guest_form_{guest_id}", width="stretch"):
+                st.query_params["registration_token"] = card["token"]
+                st.rerun()
 
             if card.get("status") == "Signed":
                 response = card.get("response", {})
@@ -262,29 +259,9 @@ def _render_summary(
                     f"**Document:** {response.get('document_type', '—')} "
                     f"{response.get('document_number', '—')}"
                 )
-                document = card.get("final_document") or {}
-                if document.get("status") == "Stored":
-                    st.success("PDF generated and stored.")
-                    try:
-                        st.download_button(
-                            "Download final PDF",
-                            data=download_card_pdf(card),
-                            file_name=f"{card['registration_card_number']}.pdf",
-                            mime="application/pdf",
-                            key=f"registration_download_{guest_id}",
-                            on_click="ignore",
-                            use_container_width=True,
-                        )
-                    except Exception:
-                        st.warning("The stored PDF is temporarily unavailable. Refresh to try again.")
-                else:
-                    st.warning("Registration completed. Final PDF generation/storage is pending.")
-                    if st.button("Generate / retry final PDF", key=f"registration_pdf_{guest_id}"):
-                        updated = retry_final_document(card["registration_card_number"])
-                        if updated.get("document_pending"):
-                            st.error("The final PDF could not be saved in this demo session. Please retry.")
-                        else:
-                            st.rerun()
+                st.success("PDF generated in this session.")
+                pdf = build_registration_pdf(card)
+                st.download_button("Open / download final PDF", pdf, "registration.pdf", mime="application/pdf")
             else:
                 st.info(
                     "Waiting for the guest to complete and sign the form."
@@ -311,7 +288,7 @@ def _render_history(cards: list[dict[str, Any]]) -> None:
                 "Sent": card.get("sent_at"),
                 "Signed": card.get("completed_at"),
                 "PDF": (card.get("final_document") or {}).get("status", "Pending" if card.get("status") == "Signed" else "—"),
-                "Delivery": "Simulated" if card.get("sent_at") else "—",
+                "Attachment simulation": (card.get("final_document") or {}).get("attachment_state", "Not ready"),
             }
         )
 
@@ -342,7 +319,7 @@ def render() -> None:
     guests = load_guests(client_code, arrival_from=arrival_from, arrival_to=arrival_to)
     arrivals = _filter_arrivals(guests, arrival_from, arrival_to)
 
-    # One Supabase query per page render instead of one query per guest.
+    # Read the property snapshot once per render.
     cards = list_registration_cards()
     cards_lookup = _cards_by_guest(cards)
 

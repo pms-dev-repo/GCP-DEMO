@@ -7,13 +7,11 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 from core.config import get_active_client_code, load_client_config
-from services.database import DatabaseConfigurationError
+from services.demo_errors import DemoDataError
 from services.guest_transportation_service import (
     load_transportation_guests,
     save_transportation_assignment,
 )
-from services.ohip_client import OhipError
-from services.ohip_config import OhipConfigurationError
 from modules.guest_transportation.daily_planner_excel import (
     DailyPlannerExportError,
     build_daily_planner_excel,
@@ -84,7 +82,7 @@ def _linked_summary(guest: dict[str, Any]) -> str:
 def _default_record(guest: dict[str, Any]) -> dict[str, Any]:
     record = {
         "guest_id": str(guest.get("id")),
-        # OPERA notes are displayed separately and must never be copied into
+        # Reservation notes are displayed separately and must never be copied into
         # GCP's editable operational note.
         "notes": "",
         "updated_at": None,
@@ -135,7 +133,7 @@ def _save_record(
     guest_id = str(guest.get("id"))
     saved = save_transportation_assignment(
         client_code,
-        guest,
+        guest_id,
         {"notes": str(payload.get("notes") or "").strip()},
     )
     records[guest_id] = {
@@ -441,13 +439,13 @@ def _render_transfer_editor(
         row2[2].caption("Transport Number")
         row2[2].markdown(f"**{transport.get('transport_number') or '—'}**")
 
-        st.caption("OPERA Notes")
+        st.caption("Reservation Notes")
         st.markdown(f"**{transport.get('opera_notes') or '—'}**")
         st.markdown(
             _requirement_badge(required, "Pick up" if direction == "Arrival" else "Drop off"),
             unsafe_allow_html=True,
         )
-        st.caption("Read-only · Source: OPERA Cloud via OHIP")
+        st.caption("Read-only · Demo reservation fixture")
 
     with st.form(f"transport_editor_{guest_id}"):
         notes = st.text_area(
@@ -472,7 +470,7 @@ def _render_transfer_editor(
         except Exception as exc:
             st.error(f"Operational notes could not be saved: {exc}")
         else:
-            st.toast("Operational notes saved in Supabase.", icon="✅")
+            st.toast("Operational notes saved for this session.", icon="✅")
             st.rerun()
 
     if record.get("updated_at"):
@@ -506,7 +504,7 @@ def _operational_rows(
                 "Station": transport.get("station"),
                 "Carrier": transport.get("carrier"),
                 "Transport Number": transport.get("transport_number"),
-                "OPERA Notes": transport.get("opera_notes"),
+                "Reservation Notes": transport.get("opera_notes"),
                 "Operational Notes": record.get("notes"),
             }
         )
@@ -629,7 +627,7 @@ def _render_operational_board(
         mime="application/pdf",
         key="transport_operational_board_pdf",
     )
-    if client_code in {"sandy_lane", "GCPHOTEL"} and st.button("Prepare Daily Planner Excel", key="prepare_daily_planner_excel"):
+    if st.button("Prepare Daily Planner Excel", key="prepare_daily_planner_excel"):
         try:
             with st.spinner("Preparing the Daily Planner Excel..."):
                 workbook = load_daily_planner_excel(client_code, business_date)
@@ -718,6 +716,10 @@ def _render_daily_planner_history(client_code: str, timezone: ZoneInfo) -> None:
 
 
 def render() -> None:
+    from modules.guest_transportation.workspace import render as dispatch
+    if not st.toggle("Use active property’s original Daily Planner", key="original_planner"):
+        dispatch(get_active_client_code())
+        return
     client_code = get_active_client_code()
     config = load_client_config(client_code)
     client = config.get("client", {})
@@ -728,14 +730,13 @@ def render() -> None:
     st.markdown("# Guest Transportation")
     st.caption(
         f"Daily transfer planning and operational control · {hotel_name} · "
-        "Live OHIP reservations · Operational notes stored in Supabase"
+        "Fictitious reservations · Session-based operational notes"
     )
 
-    if client_code in {"sandy_lane", "GCPHOTEL"}:
-        view = st.radio("Daily Planner", ("Current", "History"), horizontal=True)
-        if view == "History":
-            _render_daily_planner_history(client_code, timezone)
-            return
+    view = st.radio("Daily Planner", ("Current", "History"), horizontal=True)
+    if view == "History":
+        _render_daily_planner_history(client_code, timezone)
+        return
 
     business_date = st.date_input(
         "Business date",
@@ -749,17 +750,13 @@ def render() -> None:
             business_date,
             business_date,
         )
-    except OhipConfigurationError as exc:
-        st.error(f"OHIP is not configured: {exc}")
-        return
-    except OhipError as exc:
-        st.error(f"OHIP transportation data could not be loaded: {exc}")
-        return
-    except DatabaseConfigurationError as exc:
-        st.error(f"Supabase is not configured: {exc}")
-        return
     except Exception as exc:
         st.error(f"Transportation data could not be loaded: {exc}")
         return
 
     _render_operational_board(transport_guests, client_code, hotel_name, business_date)
+    arrival_tab, departure_tab = st.tabs(["Arrival transfers", "Departure transfers"])
+    with arrival_tab:
+        _render_direction_workflow(transport_guests, client_code, "Arrival")
+    with departure_tab:
+        _render_direction_workflow(transport_guests, client_code, "Departure")

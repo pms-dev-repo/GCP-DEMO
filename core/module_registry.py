@@ -76,19 +76,6 @@ MODULES = (
         parent="Pre Check-in",
     ),
     ModuleDefinition(
-        "checkout",
-        "Check-Out",
-        "⇥",
-        "front_desk",
-    ),
-    ModuleDefinition(
-        "flight_center",
-        "Flight Center",
-        "✈",
-        "front_office",
-        parent="Front Office",
-    ),
-    ModuleDefinition(
         "history",
         "Document History",
         "◷",

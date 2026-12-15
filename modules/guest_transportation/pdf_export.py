@@ -102,7 +102,7 @@ def _transport_table(
                 _cell(cell_style, transport_line, station_line),
                 _cell(
                     cell_style,
-                    f"OPERA: {_text(row.get('OPERA Notes')) or '-'}",
+                    f"Reservation: {_text(row.get('Reservation Notes')) or '-'}",
                     f"Operational: {_text(row.get('Operational Notes')) or '-'}",
                 ),
             ]

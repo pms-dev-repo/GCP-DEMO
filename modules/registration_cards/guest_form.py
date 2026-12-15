@@ -1,44 +1,22 @@
 from __future__ import annotations
 
-from html import escape
 from datetime import date
+from html import escape
 from typing import Any
 
 import streamlit as st
-import streamlit.components.v1 as components
+
 from components.signature import signature_pad
-
 from services.registration_card_service import (
-    mark_card_opened,
-    save_guest_response,
-    RegistrationCardError,
+    PRIVACY_CONSENT, MARKETING_CONSENT, mark_card_opened, save_guest_response, RegistrationCardError,
 )
-from services.registration_card_documents import PRIVACY_CONSENT, MARKETING_CONSENT
-
-def _load_card_once(token: str) -> dict[str, Any] | None:
-    """
-    Avoid a Supabase read/update every time Streamlit reruns the page.
-
-    The drawable canvas and other inputs can trigger reruns. The card is marked
-    as opened only once during this browser session and then kept in session.
-    """
-    cache_key = f"registration_public_card_{token}"
-
-    if cache_key not in st.session_state:
-        st.session_state[cache_key] = mark_card_opened(token)
-
-    card = st.session_state.get(cache_key)
-    return dict(card) if card else None
 
 
 def render_guest_registration_form(token: str) -> None:
-    st.set_page_config(
-        page_title="Online Registration Card",
-        page_icon="✍️",
-        layout="centered",
-    )
-
-    card = _load_card_once(token)
+    if st.button("← Back to Registration Cards", key="registration_back"):
+        st.query_params.pop("registration_token", None)
+        st.rerun()
+    card = mark_card_opened(token)
     if not card:
         st.error("This registration-card link is invalid or has expired.")
         st.stop()
@@ -77,16 +55,16 @@ def render_guest_registration_form(token: str) -> None:
     )
 
     if card.get("status") == "Signed":
-        st.success(
-            "Thank you. Your registration card was already completed and signed.",
-            icon="✅",
-        )
+        just_submitted = st.session_state.pop("registration_just_submitted", None) == token
+        message = ("Your registration card was submitted successfully." if just_submitted else
+                   "Thank you. Your registration card was already completed and signed.")
+        st.success(message, icon="✅")
         st.write(f"Completed at: `{card.get('completed_at', '—')}`")
         return
 
     st.info(
-        "Your reservation details have been prefilled from the hotel's "
-        "reservation system. Please review them and complete the missing fields."
+        "Your fictitious reservation details have been prefilled from the demo "
+        "reservation system. Use fictitious information to complete the missing fields."
     )
 
     with st.container(border=True):
@@ -224,7 +202,7 @@ def render_guest_registration_form(token: str) -> None:
 
         try:
             with st.spinner("Submitting registration card..."):
-                updated_card = save_guest_response(
+                save_guest_response(
                     token=token,
                     response=response,
                     signature_png=signature_png or b"",
@@ -233,26 +211,5 @@ def render_guest_registration_form(token: str) -> None:
             st.error(str(exc))
             return
 
-        st.session_state[f"registration_public_card_{token}"] = updated_card
-
-        st.success(
-            "Your registration card was submitted successfully.",
-            icon="✅",
-        )
-        components.html(
-            """
-            <script>
-                setTimeout(function () {
-                    window.parent.close();
-                    window.close();
-                }, 1800);
-            </script>
-            """,
-            height=0,
-        )
-
-        st.info(
-            "Registration completed. This tab will close automatically. "
-            "If your browser blocks it, you can close it now."
-        )
-        st.stop()
+        st.session_state.registration_just_submitted = token
+        st.rerun()

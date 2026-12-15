@@ -6,25 +6,25 @@ import streamlit as st
 
 from components.guest_list import render_guest_list
 from components.stay_filter import render_stay_filter
-from components.workspace import render_workspace
 from services.guest_service import filter_guests_by_stay_dates
 from utils.state import ensure_selected_guest
 
 
 def render(
-    guests: list[dict], *, workspace: Callable[[list[dict]], None] = render_workspace,
+    guests: list[dict], *, workspace: Callable[[list[dict]], None],
     arrivals_only: bool = False, card_statuses: Callable[[list[dict]], dict[str, str]] | None = None,
 ) -> None:
     render_stay_filter(arrivals_only=arrivals_only)
-    if arrivals_only:
-        guests = [guest for guest in guests if guest.get('movement') == 'Arrivals']
     filtered_guests = filter_guests_by_stay_dates(
         guests=guests,
         arrival_from=st.session_state.applied_arrival_from,
         arrival_to=st.session_state.applied_arrival_to,
         departure_from=st.session_state.applied_departure_from,
         departure_to=st.session_state.applied_departure_to,
+        include_cancellations=arrivals_only,
     )
+    if arrivals_only:
+        filtered_guests = [guest for guest in filtered_guests if guest["movement"] == "Arrivals"]
     ensure_selected_guest(filtered_guests)
 
     left, right = st.columns([0.23, 0.77], gap="large")

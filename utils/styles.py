@@ -861,7 +861,7 @@ div[data-testid="stDateInput"] input{
             margin-bottom:10px;
         }
 
-        
+
 
 /* ==========================================================
    FINAL BUTTON ALIGNMENT AND CONSISTENT RADIUS
@@ -925,7 +925,7 @@ div[data-testid="stDownloadButton"] button{
     border-radius:6px !important;
 }
 
-        
+
 
 /* ==========================================================
    GCP GUIDED WORKFLOW
@@ -1025,7 +1025,7 @@ button::before{
     }
 }
 
-        
+
 
 /* ==========================================================
    OPERA CLOUD INSPIRED HEADER + SIDEBAR - FIXED
@@ -1452,7 +1452,7 @@ div[data-testid="stButton"] button[aria-label="Show or hide navigation"]:not(.gc
 }
 
 
-        
+
 
 /* ==== Sidebar text color fix ==== */
 [data-testid="stSidebar"] details summary,

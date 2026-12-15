@@ -3,19 +3,15 @@ from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
-from httpx import HTTPError
-from postgrest.exceptions import APIError
 
-from core.config import ConfigurationError, load_client_config
-from services.database import DatabaseConfigurationError
-from services.guest_letter_branding import LOGO
+from core.config import load_client_config
 from services.template_preview_pdf import build_template_preview_pdf, render_pdf_pages
 from services.template_service import (
     SUPPORTED_FIELDS, TEMPLATE_FIELDS, list_templates, preview_values, save_template, staff_scope,
 )
 
 
-STORAGE_ERRORS = (DatabaseConfigurationError, HTTPError, APIError, RuntimeError)
+STORAGE_ERRORS = (RuntimeError,)
 DEFAULT_BODY = "Dear {{guest_name}},\n\nWelcome to {{hotel_name}}.\n\nKind regards,\nFront Desk"
 PRELOADED_TEXTS = (
     ("welcome", "Welcome", "Dear {{guest_name}},\n\nWelcome to {{hotel_name}}. We are delighted to have you with us."),
@@ -58,9 +54,6 @@ def render() -> None:
     except PermissionError as exc:
         st.error(str(exc))
         return
-    except ConfigurationError:
-        st.error("The active property configuration could not be loaded.")
-        return
     except STORAGE_ERRORS:
         st.error("Templates could not be loaded. Please try again or contact your administrator.")
         return
@@ -80,7 +73,7 @@ def render() -> None:
         fields=TEMPLATE_FIELDS,
         supported=sorted(SUPPORTED_FIELDS),
         sample=preview_values(property_name),
-        logo=f"data:image/png;base64,{b64encode(LOGO.read_bytes()).decode('ascii')}" if client == "sandy_lane" else None,
+        logo=None,
         default_body=DEFAULT_BODY,
         preloaded_texts=PRELOADED_TEXTS,
         result=result,
@@ -99,7 +92,7 @@ def render() -> None:
             if request.get("scenario") == "missing":
                 sample.pop("room_number")
                 sample.pop("room_type")
-            pdf = build_template_preview_pdf(values, sample, sandy_lane=client == "sandy_lane")
+            pdf = build_template_preview_pdf(values, sample)
             response["pdf"] = b64encode(pdf).decode("ascii")
             response["pdf_pages"] = render_pdf_pages(pdf)
         elif action == "save":

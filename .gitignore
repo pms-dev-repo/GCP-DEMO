@@ -1,0 +1,16 @@
+__pycache__/
+.pytest_cache/
+.venv/
+.streamlit/secrets.toml
+.env
+.env.*
+*.log
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.env.*
+.streamlit/secrets.toml
+*.log

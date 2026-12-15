@@ -2,21 +2,16 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import streamlit as st
 
 from core.config import get_default_client_code
 
-BARBADOS_TIMEZONE = ZoneInfo("America/Barbados")
-
-
-def _tomorrow_in_barbados():
-    return datetime.now(BARBADOS_TIMEZONE).date() + timedelta(days=1)
+from services.demo import today
 
 
 def initialize_state(guests: list[dict[str, Any]]) -> None:
-    default_date = _tomorrow_in_barbados()
+    default_date = today() + timedelta(days=1)
     defaults = {
         "active_client_code": get_default_client_code(),
         "selected_guest_id": None,
@@ -136,42 +131,8 @@ def get_status(guest: dict[str, Any]) -> str:
     return "Ready"
 
 
-def reset_client_state() -> None:
-    """Clear guest/document state when the active hotel changes."""
-    keys_to_reset = (
-        "studio_letter_docx_preview",
-        "studio_letter_pdf_preview",
-        "studio_letter_batch_pdf",
-        "studio_letter_batch_email",
-        "selected_guest_id",
-        "selected_guest_ids",
-        "bulk_send_results",
-        "bulk_document_results",
-        "bulk_pdf_results",
-        "generated_pdfs",
-        "document_status",
-        "generated_documents",
-        "activity",
-        "word_opened",
-        "email_sent",
-        "transport_selected_guest_id",
-        "transport_selected_date",
-        "transport_direction_filter",
-        "transport_status_filter",
-        "transport_search",
-        "sms_opt_out_ids",
-        "sms_demo_history",
-        "sms_segment",
-        "sms_consent_guest",
-        "sms_filter_arrivals",
-        "sms_filter_departures",
-        "sms_filter_in_house",
-    )
-
-    for key in keys_to_reset:
-        st.session_state.pop(key, None)
-
-    st.session_state.bulk_selection_version = (
-        int(st.session_state.get("bulk_selection_version", 0)) + 1
-    )
-    st.session_state.active_page = "communications"
+def reset_client_state():
+    preserve = {"demo_authenticated", "hotel_selector", "demo_data"}
+    for key in list(st.session_state):
+        if key not in preserve:
+            del st.session_state[key]

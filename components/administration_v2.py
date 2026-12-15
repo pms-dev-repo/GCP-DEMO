@@ -4,23 +4,25 @@ from html import escape
 from typing import Any
 
 import streamlit as st
-from httpx import HTTPError
-from postgrest.exceptions import APIError
 
-from services.database import DatabaseConfigurationError
 
+from core.config import load_client_config
 from core.module_registry import MODULES
 from services.auth_service import (
     ADMIN_ONLY_MODULES,
+    PASSWORD_POLICY,
     CONFIGURABLE_ROLES,
     AuthenticationError,
     ROLES,
+    can_set_temporary_password,
     invite_user,
     list_users,
     require_hotel_admin,
+    requires_password_reset_reauthentication,
     resend_user_invitation,
     role_permissions,
     send_user_password_reset,
+    set_temporary_password,
     update_role_permissions,
     update_user_profile,
 )
@@ -70,12 +72,12 @@ def _render_user_metrics(users: list[dict[str, Any]]) -> None:
 
 def _render_invitation_form(hotel_id: str) -> None:
     with st.expander("＋ Invite a new user", expanded=False):
-        st.caption("Invitations are restricted to approved work email domains.")
+        st.caption("Invitations are restricted to fictitious @example.invalid addresses.")
         with st.form("invite_gcp_user", clear_on_submit=True):
             left, right = st.columns(2, gap="medium")
             with left:
                 full_name = st.text_input("Full name")
-                email = st.text_input("Work email", placeholder="name@sandylane.com")
+                email = st.text_input("Work email", placeholder="name@example.invalid")
             with right:
                 role = st.selectbox("Role", ROLES)
                 st.text_input("Property", value=hotel_id, disabled=True)
@@ -91,11 +93,43 @@ def _render_invitation_form(hotel_id: str) -> None:
             except AuthenticationError as exc:
                 st.error(str(exc))
             else:
-                st.success("Invitation sent.")
+                st.success("Invitation simulated.")
                 st.rerun()
 
 
-def _render_user_editor(user: dict[str, Any]) -> None:
+def _render_temporary_password(user_id: str, requires_reauthentication: bool) -> None:
+    st.markdown("**Set Temporary Password**")
+    st.caption("This action simulates a temporary password change for a fictitious user.")
+    method = st.radio(
+        "Password method", ("Enter manually", "Generate automatically"),
+        horizontal=True, key=f"temporary_method_{user_id}",
+    )
+    with st.form(f"temporary_password_{user_id}", clear_on_submit=True):
+        password = None
+        if method == "Enter manually":
+            password = st.text_input("Temporary password", value="Demo-only", type="password", disabled=True, help=PASSWORD_POLICY)
+        current_password = otp_code = ""
+        if requires_reauthentication:
+            current_password = st.text_input("Your current password", type="password")
+            otp_code = st.text_input(
+                "Authenticator code (if enabled)", type="password", max_chars=6,
+            )
+        submitted = st.form_submit_button("Set Temporary Password", use_container_width=True)
+    if submitted:
+        try:
+            generated = set_temporary_password(
+                user_id, password, current_password=current_password, otp_code=otp_code,
+            )
+        except AuthenticationError as exc:
+            st.error(str(exc))
+        else:
+            st.success("Temporary password change simulated.")
+            if generated:
+                st.caption("Fictitious display value for this simulation.")
+                st.code(generated, language=None)
+
+
+def _render_user_editor(user: dict[str, Any], actor_id: str) -> None:
     label = str(user.get("full_name") or user["email"])
     email = str(user["email"])
     status = str(user["status"])
@@ -141,7 +175,7 @@ def _render_user_editor(user: dict[str, Any]) -> None:
             except AuthenticationError as exc:
                 st.error(str(exc))
             else:
-                st.success("Invitation resent.")
+                st.success("Invitation resend simulated.")
 
         if st.button(
             "Send password reset",
@@ -153,10 +187,13 @@ def _render_user_editor(user: dict[str, Any]) -> None:
             except AuthenticationError as exc:
                 st.error(str(exc))
             else:
-                st.success("If the account exists, a recovery email has been sent.")
+                st.success("Recovery email simulated.")
+
+        if str(user["id"]) != actor_id and can_set_temporary_password(user):
+            _render_temporary_password(str(user["id"]), requires_password_reset_reauthentication(user))
 
 
-def _render_users(users: list[dict[str, Any]], hotel_id: str) -> None:
+def _render_users(users: list[dict[str, Any]], hotel_id: str, actor_id: str) -> None:
     _render_user_metrics(users)
     st.write("")
     _render_invitation_form(hotel_id)
@@ -178,7 +215,7 @@ def _render_users(users: list[dict[str, Any]], hotel_id: str) -> None:
         st.info("No users match this search.")
         return
     for user in filtered:
-        _render_user_editor(user)
+        _render_user_editor(user, actor_id)
 
 
 def _render_role_summary() -> None:
@@ -281,12 +318,9 @@ def render_administration() -> None:
     except AuthenticationError as exc:
         st.error(str(exc))
         return
-    except (DatabaseConfigurationError, HTTPError, APIError):
-        st.error("Staff accounts could not be loaded. Please try again or contact your administrator.")
-        return
 
     users_tab, roles_tab = st.tabs(["Users", "Roles & Permissions"])
     with users_tab:
-        _render_users(users, actor.hotel_id)
+        _render_users(users, load_client_config()["client"]["name"], actor.id)
     with roles_tab:
         _render_role_permissions()

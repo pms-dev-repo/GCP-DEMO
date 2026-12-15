@@ -8,10 +8,9 @@ import pypdfium2
 
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from reportlab.platypus.doctemplate import LayoutError
 
-from services.guest_letter_branding import LOGO
 from services.template_service import PLACEHOLDER, STYLE_MARKS, render_template, validate_formatting
 
 
@@ -50,7 +49,7 @@ def _styled_body(content: str, sample: dict, formatting: dict) -> str:
     return "".join([*chunks, literal(position, len(content))])
 
 
-def build_template_preview_pdf(values: dict, sample: dict, *, sandy_lane: bool) -> bytes:
+def build_template_preview_pdf(values: dict, sample: dict) -> bytes:
     subject = values.get("subject", "")
     content = values.get("content", "")
     if not isinstance(subject, str) or not isinstance(content, str) or len(subject) > 250 or len(content) > 20000:
@@ -64,12 +63,7 @@ def build_template_preview_pdf(values: dict, sample: dict, *, sandy_lane: bool) 
     heading = ParagraphStyle("heading", fontName="Times-Roman", fontSize=19, leading=25, alignment=TA_CENTER)
     body = ParagraphStyle("body", fontName=FONTS[formatting.get("font", "default")],
                           textColor=COLORS[formatting.get("color", "default")], fontSize=11, leading=16)
-    if sandy_lane:
-        logo = Image(str(LOGO), width=134, height=134, kind="proportional")
-        logo.hAlign = "CENTER"
-        story = [logo]
-    else:
-        story = [Paragraph(escape(sample["hotel_name"]), heading)]
+    story = [Paragraph(escape(sample["hotel_name"]), heading)]
     story.append(Spacer(1, 18))
     if subject:
         story.extend((Paragraph(escape(render_template(subject, sample, strict=False)), heading), Spacer(1, 14)))

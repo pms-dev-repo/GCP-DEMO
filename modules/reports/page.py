@@ -23,11 +23,9 @@ from modules.reports.service import (
     load_statistics_manager,
     report_property_code,
 )
-from modules.reports.folios import render_guest_folios
+from modules.reports.folio_storage import render as render_guest_folios
 from services.daily_planner_sync import sync_daily_planner
-from services.database import DatabaseConfigurationError
-from services.ohip_client import OhipError
-from services.ohip_config import OhipConfigurationError
+from services.demo_errors import DemoDataError
 
 
 def _number(row: dict[str, Any] | None, key: str) -> int:
@@ -239,26 +237,26 @@ def _render_table(title: str, frame: pd.DataFrame) -> None:
 def _render_daily_figures(client_code: str) -> None:
     st.subheader("Daily Figures")
     if st.button(
-        "Sync from OHIP",
+        "Reload demo figures",
         key="sync_daily_figures_ohip",
         type="primary",
     ):
         try:
-            with st.spinner("Loading the current Daily Planner snapshot from OHIP..."):
+            with st.spinner("Loading the current Daily Planner snapshot from fixtures..."):
                 result = sync_daily_planner(client_code)
             st.success(
-                f"OHIP synchronization completed: {result.get('rows_loaded', 0)} rows."
+                f"Demo refresh completed: {result.get('rows_loaded', 0)} rows."
             )
-        except (DatabaseConfigurationError, OhipConfigurationError, OhipError) as exc:
+        except DemoDataError as exc:
             st.error(str(exc))
             return
         except Exception:
-            st.error("The OHIP Daily Planner synchronization could not be completed.")
+            st.error("The Daily Planner fixture refresh could not be completed.")
             return
 
     try:
         rows = load_daily_figures(client_code)
-    except DatabaseConfigurationError as exc:
+    except DemoDataError as exc:
         st.error(str(exc))
         return
     except Exception:
@@ -275,7 +273,7 @@ def _render_daily_figures(client_code: str) -> None:
 def _render_statistics_manager(property_code: str) -> None:
     try:
         rows = load_statistics_manager(property_code)
-    except DatabaseConfigurationError as exc:
+    except DemoDataError as exc:
         st.error(str(exc))
         return
     except Exception:
@@ -344,7 +342,7 @@ def _render_statistics_manager(property_code: str) -> None:
 def _render_room_performance(property_code: str) -> None:
     try:
         rows = load_room_performance(property_code)
-    except DatabaseConfigurationError as exc:
+    except DemoDataError as exc:
         st.error(str(exc))
         return
     except Exception:
@@ -463,7 +461,7 @@ def render(*_args, **_kwargs) -> None:
             <div>
                 <div class="dashboard-eyebrow">PROPERTY ANALYTICS</div>
                 <h1>▤ Reports</h1>
-                <p>Repeat guest performance sourced from OPERA Reporting &amp; Analytics.</p>
+                <p>Property performance from fictitious reporting fixtures.</p>
             </div>
             <div class="dashboard-property-chip">● {property_name}</div>
         </section>
@@ -490,12 +488,12 @@ def render(*_args, **_kwargs) -> None:
         _render_room_performance(property_code)
         return
     if selected_report == "Guest Folios":
-        render_guest_folios(property_code, property_name)
+        render_guest_folios(property_code)
         return
 
     try:
         years = available_report_years(property_code)
-    except DatabaseConfigurationError as exc:
+    except DemoDataError as exc:
         st.error(str(exc))
         return
     except Exception:

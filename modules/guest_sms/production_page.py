@@ -9,14 +9,15 @@ import streamlit as st
 
 from core.config import get_active_client_code, load_client_config
 from services.auth_service import current_user
+from services.demo import today
 from services.guest_sms_service import (
     SmsLoadError,
     load_sms_departures,
     personalize_message,
     send_recipient_message,
     sms_guest_name,
+    sms_segment_info,
 )
-from services.twilio_service import sms_segment_info
 
 
 DEFAULT_TEMPLATE = (
@@ -67,29 +68,28 @@ def render() -> None:
     max_bulk = int(sms_config.get("max_bulk_recipients") or 100)
 
     st.markdown("## Guest SMS")
-    st.caption("Send departure messages using live OPERA reservations and Twilio")
+    st.caption("Preview and simulate departure messages using demo reservations")
     selected_date = st.date_input(
-        "Departure date", value=date.today() + timedelta(days=1), key="sms_departure_date"
+        "Departure date", value=today(client_code) + timedelta(days=1), key="sms_departure_date"
     )
     if not isinstance(selected_date, date):
         st.warning("Select one departure date.")
         return
 
     refresh = st.button(
-        "Update from OPERA", key="sms_refresh_from_opera",
+        "Reload demo departures", key="sms_refresh_from_opera",
         help="Reload the selected departure date, including current guest phone numbers.",
     )
     try:
-        with st.spinner("Loading departures from OPERA..."):
+        with st.spinner("Loading demo departures..."):
             if refresh:
-                load_sms_departures.clear(client_code, selected_date)
                 st.session_state["sms_recipient_refresh"] = uuid4().hex
             recipients = load_sms_departures(client_code, selected_date)
     except SmsLoadError as exc:
         st.error(str(exc))
         return
     except Exception:
-        st.error("Guest SMS could not be loaded. Choose Update from OPERA to try again.")
+        st.error("Guest SMS could not be loaded. Choose Reload demo departures to try again.")
         return
 
     if refresh:
@@ -179,18 +179,18 @@ def render() -> None:
                 "I confirm this guest should receive this SMS", key=f"sms_single_confirm_{review_key}",
             )
         if st.button(
-            "Send SMS", type="primary", key="sms_send_single",
+            "Simulate SMS", type="primary", key="sms_send_single",
             disabled=not (can_send and confirmed),
         ) and selected_guest and can_send and confirmed:
-            with st.spinner("Sending SMS..."):
+            with st.spinner("Simulating SMS..."):
                 sent, failed = _send_selected(
                     recipients=[selected_guest], template=template,
                     hotel_name=hotel_name, client_code=client_code, mode="on_demand",
                 )
             if sent:
-                st.success("The SMS was accepted for delivery.")
+                st.success("Simulated SMS recorded locally.")
             if failed:
-                st.error("The SMS could not be sent. Review the Twilio and audit configuration.")
+                st.error("The SMS could not be sent. Check the demo recipient and try again.")
 
     with bulk_tab:
         count = len(selected_guests)
@@ -208,16 +208,16 @@ def render() -> None:
                 key=f"sms_bulk_confirm_{review_key}",
             )
         if st.button(
-            f"Send {count} SMS", type="primary", key="sms_send_bulk",
+            f"Simulate {count} SMS", type="primary", key="sms_send_bulk",
             disabled=not (can_send and confirmed),
         ) and can_send and confirmed:
-            with st.spinner("Sending SMS batch..."):
+            with st.spinner("Simulating SMS batch..."):
                 sent, failed = _send_selected(
                     recipients=selected_guests,
                     template=template, hotel_name=hotel_name,
                     client_code=client_code, mode="bulk",
                 )
             if sent:
-                st.success(f"{sent} SMS accepted for delivery.")
+                st.success(f"{sent} simulated SMS messages recorded locally.")
             if failed:
                 st.warning(f"{failed} message(s) failed. No automatic retry was attempted.")
