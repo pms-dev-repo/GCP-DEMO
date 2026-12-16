@@ -1,8 +1,8 @@
 """Local read model mirroring guest_transportation_service.transport."""
 
 import json
+from datetime import datetime, time, timedelta
 from pathlib import Path
-from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
@@ -22,14 +22,19 @@ class MockProvider:
         self.rows, self.flights, self.log, self.messages = {}, {}, [], []
         self.sync()
 
-    def sync(self):
+    def load_fleet(self):
         data = json.loads(
             Path(__file__).with_name("transfers.json").read_text("utf-8-sig")
         )
         self.cars = {f"GCP-{i:03}": v for i, v in enumerate(data["vehicles"], 1)}
         self.drivers, self.providers = data["drivers"], data["providers"]
+        self.routes = data["routes"]
+        return data
+
+    def sync(self):
+        data = self.load_fleet()
         for n, (name, offset, i) in enumerate(data["reservations"]):
-            key = f"T{100+n}"
+            key = f"T{100 + n}"
             day = self.day + timedelta(days=offset)
             slot = i % 5
             pickup = slot < 3
@@ -65,7 +70,9 @@ class MockProvider:
                     else (
                         "In Progress"
                         if offset == 0 and i == 5
-                        else "Confirmed" if i < 10 else "Assigned"
+                        else "Confirmed"
+                        if i < 10
+                        else "Assigned"
                     )
                 )
             )
@@ -75,7 +82,7 @@ class MockProvider:
                     id=key,
                     day=day,
                     full_name=name,
-                    confirmation_number=f"NY-{8100+n}",
+                    confirmation_number=f"NY-{8100 + n}",
                     vip_code="VIP" if slot == 0 else "",
                     movement="Arrival" if pickup else "Departure",
                     stay=dict(
@@ -172,7 +179,7 @@ class MockProvider:
         if self.cars[car][3] < r["bags"]:
             return "Insufficient luggage capacity."
         for other in self.select(r["day"]):
-            if other is r or other["status"] == "Cancelled":
+            if other["id"] == r["id"] or other["status"] == "Cancelled":
                 continue
             if start < end(other) and other["start"] < start + r["minutes"] * MIN:
                 if other["car"] == car or other["driver"] == driver:
@@ -225,7 +232,11 @@ class MockProvider:
                 Status=(
                     "Out of Service"
                     if self.offline(car, day)
-                    else "On Trip" if active else "Reserved" if trips else "Available"
+                    else "On Trip"
+                    if active
+                    else "Reserved"
+                    if trips
+                    else "Available"
                 ),
                 Driver=(active or upcoming or {}).get("driver", "—"),
                 Next=(
@@ -282,10 +293,15 @@ def proposal(m, r):
 def message(m, r, channel):
     t = r["transport"]
     car = m.cars[r["car"]][0] if r["car"] else "Unassigned"
+    route = (
+        f"{r['type']} • {r['location']} → {r['destination']}\n"
+        if "location" in r
+        else ""
+    )
     details = (
         f"GCP Hotel • {r['confirmation_number']} • {r['kind']} • {r['status']}\n"
         f"{t['station']} • {t['transport_number']} ({m.flight(r)['status']})\n"
-        f"Pickup {r['start']:%b %d, %Y %H:%M} New York\n{car} • {r['driver'] or 'Unassigned'}\n{r['notes']}"
+        f"{route}Pickup {r['start']:%b %d, %Y %H:%M} New York\n{car} • {r['driver'] or 'Unassigned'}\n{r['notes']}"
     )
     if channel == "SMS":
         return r["full_name"] + " • " + details.replace("\n", " · ")

@@ -113,7 +113,13 @@ def render_guest_letter_workspace(guests):
 
 def render_history():
     st.title("Document History")
-    history = store().get("history", [])
+    dispatch = store().get("dispatch", {}).get("model")
+    history = list(store().get("history", []))
+    if dispatch:
+        history.extend({
+            "Time": item["Time"], "Action": f"Transportation {item['Channel']} · {item['ID']}",
+            "Recipient": item["Recipient"], "Detail": item["Message"], "Status": item["Result"],
+        } for item in dispatch.messages)
     if history:
         st.dataframe(history, width="stretch", hide_index=True)
     else:

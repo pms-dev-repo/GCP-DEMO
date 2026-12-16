@@ -25,6 +25,10 @@ from utils.styles import apply_global_styles
 
 st.set_page_config(page_title="GCP — Guest Communication Platform", page_icon="✉️",
                    layout="wide", initial_sidebar_state="expanded")
+# Direct entry to the fictional New York demonstration.
+if st.query_params.get("demo") == "transportation" and "active_page" not in st.session_state:
+    st.session_state.update(demo_authenticated=True, active_client_code="harbor_demo",
+                            active_page="guest_transportation")
 if not render_auth_gate():
     st.stop()
 

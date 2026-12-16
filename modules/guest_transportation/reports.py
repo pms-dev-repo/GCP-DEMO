@@ -19,12 +19,18 @@ NAMES = [
     "Vehicle Utilization Report",
     "Transportation Provider Report",
     "Transportation Revenue Report",
+    "Airport Pickup Report",
+    "Airport Drop-off Report",
 ]
 
 
 def report(m, day, rows, index):
     from .workspace import summary
 
+    if index in (7, 8):
+        kind = "Pickup" if index == 7 else "Drop-off"
+        rows = [r for r in rows if r["kind"] == kind]
+        index = 1
     if index == 4:
         result = []
         for car, v in m.cars.items():
@@ -144,7 +150,10 @@ def reports(m, day, rows):
         st.info("No matching services.")
         return
     data = report(m, day, rows, NAMES.index(name))
-    title = f"GCP Hotel | {name} | {day} | Demo"
+    if not data:
+        st.info("No matching services.")
+        return
+    title = f"GCP Hotel | {name} | {day} | Demo rates, no OPERA postings"
     st.caption(
         "Filtered services · Fictional booked rates in USD · Cancelled trips excluded from revenue and utilization."
     )

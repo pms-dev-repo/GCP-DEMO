@@ -1,0 +1,140 @@
+import socket
+from datetime import datetime, time
+from unittest import TestCase
+from unittest.mock import patch
+
+from modules.guest_transportation.reports import NAMES, export, report
+from services.demo import reservations, today
+from services.dispatch import MIN, proposal, send, simulate
+from services.reservation_dispatch import ReservationDispatch
+
+
+class ReservationTest(TestCase):
+    def setUp(self):
+        connect = socket.socket.connect
+
+        def loopback_only(sock, address):
+            if address[0] not in ("127.0.0.1", "::1"):
+                raise AssertionError(address)
+            return connect(sock, address)
+
+        self.enterContext(patch("socket.socket.connect", loopback_only))
+        self.code = "harbor_demo"
+        self.day = today(self.code)
+        self.m = ReservationDispatch(self.code)
+        self.g = reservations(self.code)[0]
+
+    def draft(self, guest=None, kind="Pickup", car="", driver=""):
+        guest = guest or self.g
+        day = guest["stay"]["arrival_date" if kind == "Pickup" else "departure_date"]
+        return self.m.draft(
+            guest,
+            kind,
+            time(10),
+            "JFK",
+            "American Airlines",
+            "AA100",
+            start=datetime.combine(day, time(11)),
+            location="Airport",
+            destination="Hotel",
+            type="Private Transfer",
+            pax=2,
+            bags=2,
+            minutes=80,
+            car=car,
+            driver=driver,
+            notes="Meet at arrivals",
+            usd=180,
+            provider="",
+        )
+
+    def test_source_filters_and_independence(self):
+        m = self.m
+        self.assertFalse(m.rows)
+        self.assertEqual(
+            m.guests(self.day, "Pickup", "maya", "VIP"),
+            [dict(self.g, movement="Arrivals")],
+        )
+        self.assertFalse(m.guests(self.day, "Pickup", "203"))
+        self.assertEqual(
+            m.guests(self.day, "Drop-off", "203")[0]["id"],
+            reservations(self.code)[2]["id"],
+        )
+        m.decline(self.g, "Pickup")
+        self.assertFalse(m.rows)
+        self.assertEqual(m.dashboard(self.day)["Pickups Not Required"], 1)
+        r = m.save(self.draft())
+        self.assertEqual(m.dashboard(self.day)["Pickups Assigned"], 1)
+        with self.assertRaises(ValueError):
+            m.save(self.draft())
+        other = m.save(self.draft(kind="Drop-off"))
+        self.assertEqual(other["reservation_id"], r["reservation_id"])
+        m.transition(r, "Cancelled")
+        self.assertEqual(m.status(self.g, "Drop-off"), "Assigned")
+        self.assertEqual(m.status(self.g, "Pickup"), "Cancelled")
+        with self.assertRaises(ValueError):
+            m.transition(r, "In Progress")
+        m.save(self.draft())
+        self.assertEqual(len(m.rows), 3)
+
+    def test_resource_checks_and_release(self):
+        m = self.m
+        d = self.draft(car="GCP-001", driver=m.drivers[0])
+        for field in ("pax", "bags"):
+            with self.assertRaisesRegex(ValueError, "capacity"):
+                m.save(dict(d, **{field: 10}))
+        r = m.save(d)
+        guest = m.guests(self.day, "Drop-off")[0]
+        for car, driver in [("GCP-002", m.drivers[0]), ("GCP-001", m.drivers[2])]:
+            with self.assertRaisesRegex(ValueError, "conflict"):
+                m.save(self.draft(guest, "Drop-off", car, driver))
+        m.transition(r, "Cancelled")
+        m.save(self.draft(guest, "Drop-off", "GCP-001", m.drivers[0]))
+        self.assertEqual(list(m.fleet(self.day))[0]["Status"], "Reserved")
+
+    def test_monitor_notify_export_sync(self):
+        m = self.m
+        r = m.save(self.draft())
+        r = m.save(dict(self.draft(), usd=123.45), r)
+        original = r["start"]
+        simulate(m.flight(r), "Delayed")
+        self.assertEqual(r["start"], original)
+        m.update(r, "GCP-002", m.drivers[1], proposal(m, r), "Meet at gate")
+        self.assertEqual(m.select(self.day)[0]["start"], original + 70 * MIN)
+        self.assertEqual(proposal(m, r), r["start"])
+        send(m, r, "SMS", True)
+        self.assertIn("12:10", m.messages[0]["Message"])
+        for state in ["Confirmed", "In Progress", "Completed"]:
+            m.transition(r, state)
+        m.sync()
+        m.sync()
+        self.assertEqual(m.dashboard(self.day)["Completed Transfers"], 1)
+        self.assertEqual(len(m.rows), 1)
+        self.assertEqual(report(m, self.day, [r], 6)[-1]["Booked USD"], 123.45)
+        self.assertFalse(report(m, self.day, [r], 8))
+        pdf, excel = export(NAMES[0], report(m, self.day, [r], 0))
+        self.assertTrue(pdf.startswith(b"%PDF") and excel.startswith(b"PK"))
+        other = ReservationDispatch(self.code)
+        self.assertFalse(other.rows or other.messages or other.flights)
+
+    def test_session_reset(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_string(
+            "from modules.guest_transportation.workspace import render; render('harbor_demo')",
+            default_timeout=30,
+        ).run()
+
+        def model():
+            return app.session_state["demo_data"][self.code]["dispatch"]["model"]
+
+        self.assertFalse(model().rows)
+        r = model().save(self.draft())
+        send(model(), r, "Email", False)
+        model().sync()
+        for label in ("Reset Demo", "Confirm"):
+            next(b for b in app.button if b.label == label).click().run()
+            self.assertFalse(app.exception)
+        self.assertFalse(model().rows or model().messages or model().flights)
+        self.assertEqual(len(model().log), 1)
+        self.assertEqual(model().dashboard(self.day), self.m.dashboard(self.day))

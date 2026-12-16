@@ -5,16 +5,48 @@ import altair as alt
 import streamlit as st
 
 from services.demo import store
-from services.dispatch import MockProvider, now, end, MIN, FLOW, CLOSED, PENDING
+from services.dispatch import CLOSED, FLOW, MIN, PENDING, MockProvider, end, now
+from services.reservation_dispatch import ReservationDispatch
+
+from .reservations import assignment, reservations
 
 VIEWS = [
     "Overview",
+    "Arrivals",
+    "Departures",
     "Transportation Planner",
     "Timeline",
     "Flight Monitoring",
-    "Fleet",
+    "Fleet Management",
     "Reports",
 ]
+GUIDES = {
+    "A · VIP Arrival": (
+        1,
+        "Filter for VIP and assign a pickup. Open Planner to assign resources and preview a confirmation.",
+    ),
+    "B · Airport Drop-off": (
+        2,
+        "Select a departure and review the suggested pickup before saving.",
+    ),
+    "C · Flight Delay": (
+        5,
+        "Choose a saved pickup, simulate a delay and review the revised pickup time.",
+    ),
+    "D · Daily Operations": (
+        3,
+        "Confirm, start and complete a service. Download the daily manifest in Reports.",
+    ),
+    "E · Scheduling Conflict": (
+        2,
+        "Assign a drop-off overlapping an existing pickup and review available alternatives.",
+    ),
+    "F · Family Transportation": (
+        1,
+        "Choose tomorrow’s arrival and check capacity for a family with luggage.",
+    ),
+}
+
 SCENARIOS = {
     "A · VIP Arrival": (
         1,
@@ -83,6 +115,10 @@ def summary(m, r):
         "Bags": r["bags"],
         "Confirmation": r["confirmation_number"],
         "Date": str(r["day"]),
+        "Pickup location": r.get("location", ""),
+        "Destination": r.get("destination", ""),
+        "USD": r["usd"],
+        "Minutes": r["minutes"],
         "Movement": r["movement"],
         "Instructions": r["notes"],
     }
@@ -99,14 +135,21 @@ def alerts(m, rows):
 
 def overview(m, day, rows):
     metrics = m.metrics(day)
-    for group in (list(metrics)[:5], list(metrics)[5:]):
-        for col, label in zip(st.columns(5), group):
-            col.metric(label, metrics[label], border=True)
+    cards = m.dashboard(day) if isinstance(m, ReservationDispatch) else metrics
+    for i in range(0, len(cards), 4):
+        for col, label in zip(st.columns(4), list(cards)[i : i + 4]):
+            col.metric(label, cards[label], border=True)
+    from collections import Counter
+
+    st.caption(
+        " · ".join(f"{k} {v}" for k, v in Counter(r["status"] for r in rows).items())
+        or "Start in Arrivals or Departures to assign a transfer."
+    )
     st.progress(
         metrics["Completed Services"] / max(1, metrics["Total Transportation Services"])
     )
     st.caption(
-        f"Completion across active and completed services · Assigned includes confirmed · {len(rows)-metrics['Total Transportation Services']} cancelled"
+        f"Completion across active and completed services · Assigned includes confirmed · {len(rows) - metrics['Total Transportation Services']} cancelled"
     )
     left, right = st.columns([2, 1])
     with left:
@@ -124,8 +167,9 @@ def overview(m, day, rows):
         )
     with right:
         st.subheader("Operational alerts")
-        if metrics[PENDING]:
-            st.info(f"{metrics[PENDING]} services need a driver and vehicle.")
+        missing = sum(not r["car"] and r["status"] not in CLOSED for r in rows)
+        if missing:
+            st.info(f"{missing} services need a driver and vehicle.")
         alerts(m, rows)
 
 
@@ -137,16 +181,36 @@ def filtered(m, day, ctx):
             [
                 ("kind", "Service", ["Pickup", "Drop-off"]),
                 ("station", "Airport", ["JFK", "EWR", "LGA"]),
-                ("transport_number", "Flight", list(m.flights)),
+                (
+                    "transport_number",
+                    "Flight",
+                    sorted(
+                        {r["transport"]["transport_number"] for r in m.rows.values()}
+                    ),
+                ),
                 ("car", "Vehicle", list(m.cars)),
                 ("driver", "Driver", m.drivers),
                 ("provider", "Provider", m.providers + ["Unassigned"]),
                 ("status", "Status", [PENDING, *FLOW, *CLOSED]),
-                ("vip_code", "VIP guests", ["VIP"]),
+                ("vip_code", "VIP guests", ["VIP", ""]),
+                (
+                    "full_name",
+                    "Guest",
+                    sorted({r["full_name"] for r in m.rows.values()}),
+                ),
+                (
+                    "confirmation_number",
+                    "Confirmation number",
+                    sorted({r["confirmation_number"] for r in m.rows.values()}),
+                ),
             ]
         ):
             filters[key] = cols[i % 4].multiselect(
-                label, options, default=filters.get(key, []), key=ctx["key"] + key
+                label,
+                options,
+                default=[v for v in filters.get(key, []) if v in options],
+                format_func=lambda v: v or "Non-VIP",
+                key=ctx["key"] + key,
             )
     return m.select(day, **filters)
 
@@ -158,7 +222,9 @@ def choose(rows, ctx):
         "Review service",
         list(ids),
         index=list(ids).index(focus) if focus in ids else 0,
-        format_func=lambda k: f"{k}   ·   {ids[k]['start']:%H:%M}   ·   {ids[k]['full_name']}   ·   {ids[k]['transport']['transport_number']}",
+        format_func=lambda k: (
+            f"{k}   ·   {ids[k]['start']:%H:%M}   ·   {ids[k]['full_name']}   ·   {ids[k]['transport']['transport_number']}"
+        ),
         key=ctx["key"] + "review",
     )
     ctx["focus"] = selected
@@ -167,7 +233,10 @@ def choose(rows, ctx):
 
 def planner(m, rows, ctx):
     if not rows:
-        return table([])
+        st.info(
+            "No matching services. Assign a pickup in Arrivals or a drop-off in Departures."
+        )
+        return
     with st.expander(
         f"Daily manifest · {len(rows)} services", expanded=not ctx.get("scenario")
     ):
@@ -182,7 +251,7 @@ def planner(m, rows, ctx):
             "OPERA Transportation Functionality · simulated reservation view · read only"
         )
         st.write(
-            f"{r['movement']} · {r['day']} · Airport transfer required · {t['station']} · {t['transport_number']} · {t['eta']} · {t['opera_notes']}"
+            f"{r['movement']} · {r['day']} · {'Transfer cancelled' if r['status'] == 'Cancelled' else 'Airport transfer required'} · {t['station']} · {t['transport_number']} · {t['eta']} · {t['opera_notes']}"
         )
         st.caption(
             f"Stay {r['stay']['arrival_date']} – {r['stay']['departure_date']} · {t['source_type']} · Carrier {t['carrier']}"
@@ -195,6 +264,13 @@ def planner(m, rows, ctx):
     )
     dirty = False
     if status in (PENDING, "Assigned", "Confirmed"):
+        if isinstance(m, ReservationDispatch) and st.button("Edit Transfer"):
+            guest = next(
+                g
+                for g in m.guests(r["day"], r["kind"])
+                if g["id"] == r["reservation_id"]
+            )
+            assignment(m, guest, r["kind"], ctx, r)
         a, b, c = st.columns([2, 1, 1])
         conflict = (
             ctx.get("scenario", "").startswith("C")
@@ -287,7 +363,9 @@ def timeline(m, day, rows):
             else (
                 "Completed"
                 if r["status"] == "Completed"
-                else "Delayed" if m.flight(r)["status"] == "Delayed" else r["kind"]
+                else "Delayed"
+                if m.flight(r)["status"] == "Delayed"
+                else r["kind"]
             )
         )
         values.append(
@@ -332,11 +410,33 @@ def timeline(m, day, rows):
                 ),
                 tooltip=[
                     k + ":N"
-                    for k in "ID Time Until Minutes Service Airport Flight Guest Driver Status".split()
+                    for k in [
+                        "ID",
+                        "Time",
+                        "Until",
+                        "Minutes",
+                        "Service",
+                        "Airport",
+                        "Flight",
+                        "Guest",
+                        "Driver",
+                        "Status",
+                    ]
                 ],
             )
         )
         st.altair_chart(chart.properties(height=380), width="stretch")
+    table(
+        [
+            dict(
+                summary(m, r),
+                Conflict=m.problem(r, r["car"], r["driver"], r["start"])
+                if r["status"] not in CLOSED
+                else "",
+            )
+            for r in rows
+        ]
+    )
     table(list(m.fleet(day)))
 
 
@@ -349,7 +449,13 @@ def communications(m, r):
         )
         if channel != "SMS":
             st.markdown("#### GCP Hotel · Airport transfer")
-        st.text(message(m, r, channel))
+        body = message(m, r, channel)
+        st.text(body)
+        if channel == "SMS":
+            from services.guest_sms_service import sms_segment_info
+
+            segments, encoding = sms_segment_info(body)
+            st.caption(f"{segments} segments · {encoding}")
         driver = st.checkbox(
             "Also notify driver by simulated SMS",
             disabled=not r["driver"],
@@ -367,11 +473,22 @@ def communications(m, r):
 
 
 def flights(m, rows, ctx):
-    from services.dispatch import simulate, proposal
+    from services.dispatch import proposal, simulate
 
     st.caption(
         "Simulated · JFK John F. Kennedy International · EWR Newark Liberty International · LGA LaGuardia · Local airport times in New York"
     )
+    query = (
+        st.text_input("Search flights by number, airline or airport").strip().casefold()
+    )
+    rows = [
+        r
+        for r in rows
+        if query
+        in " ".join(
+            r["transport"][k] for k in ("transport_number", "carrier", "station")
+        ).casefold()
+    ]
     board = []
     for r in rows:
         f = m.flight(r)
@@ -410,7 +527,8 @@ def flights(m, rows, ctx):
         ["Delayed", "Early", "Landed", "Cancelled", "Restore"],
     ):
         col.button(label, on_click=simulate, args=(f, status))
-    alerts(m, [r])
+    st.button("On Time", on_click=simulate, args=(f, "On Time"))
+    alerts(m, [o for o in rows if m.flight(o) is f])
     start = proposal(m, r)
     if f["status"] == "Cancelled":
         st.info(
@@ -438,10 +556,17 @@ def flights(m, rows, ctx):
 def launch(ctx, m, name):
     from services.dispatch import simulate
 
+    if isinstance(m, ReservationDispatch):
+        view, _ = GUIDES[name]
+        ctx.update(key=uuid4().hex, scenario=name, filters={})
+        st.session_state[ctx["key"] + "view"] = VIEWS[view]
+        st.session_state[ctx["key"] + "date"] = ctx.get("day", m.day)
+        return
     view, focus, _ = SCENARIOS[name]
+    view = view + 2 if view else 0
     ctx.update(key=uuid4().hex, scenario=name, focus=focus, filters={})
     st.session_state[ctx["key"] + "view"] = VIEWS[view]
-    if view == 3:
+    if view == 5:
         simulate(m.flight(m.rows[focus]), "Delayed")
 
 
@@ -450,21 +575,29 @@ def render(code):
 
     data = store(code)
     if "dispatch" not in data:
-        data["dispatch"] = dict(model=MockProvider(), key=uuid4().hex)
+        data["dispatch"] = dict(
+            model=MockProvider() if code == "demo" else ReservationDispatch(code),
+            key=uuid4().hex,
+        )
     ctx = data["dispatch"]
     m, key = ctx["model"], ctx["key"]
+    guides = GUIDES if isinstance(m, ReservationDispatch) else SCENARIOS
     st.title("Guest Transportation")
     st.caption(
-        "GCP HOTEL   /   NEW YORK    ·    Connected Transportation Management for Hotels    ·    Standalone demo"
+        "GCP HOTEL   /   NEW YORK    ·    Connected Transportation Management for Hotels    ·    Simulated OPERA Cloud"
     )
     a, b, c, d, e, g = st.columns([2, 1, 1, 1, 2, 1.5], vertical_alignment="center")
     datekey = key + "date"
     day = (
         a.date_input(
-            "Operational date", m.day, key=datekey, label_visibility="collapsed"
+            "Operational date",
+            ctx.get("day", m.day),
+            key=datekey,
+            label_visibility="collapsed",
         )
         or m.day
     )
+    ctx["day"] = day
     for col, label, value in [
         (b, "← Previous", day - timedelta(days=1)),
         (c, "Today", now().date()),
@@ -480,7 +613,7 @@ def render(code):
         st.caption(
             "Uses current session. Reset Demo for the original starting conditions."
         )
-        for name in SCENARIOS:
+        for name in guides:
             st.button(name, on_click=launch, args=(ctx, m, name))
     if g.button("Reset Demo", width="stretch"):
         approve(
@@ -492,12 +625,12 @@ def render(code):
         f"OPERA Cloud · Simulated   /   Transportation Functionality   /   Last sync {latest['New York']}"
     ):
         st.caption(
-            "GCP Hotel · America/New_York · Read only. Assignments, times, rates, statuses and messages remain in GCP."
+            "GCP Hotel · America/New_York · Success · OPERA simulation covers requirement, airport transfer, carrier, flight, ETA, station, source and notes. Dispatch, pickup times, rates and messages remain in GCP."
         )
         st.button("Sync with OPERA", on_click=m.sync)
         table(m.log)
     if ctx.get("scenario"):
-        st.info(ctx["scenario"] + "   ·   " + SCENARIOS[ctx["scenario"]][2])
+        st.info(ctx["scenario"] + "   ·   " + guides[ctx["scenario"]][-1])
         st.button("End scenario", on_click=ctx.pop, args=("scenario",))
     view = st.radio(
         "Workspace",
@@ -510,13 +643,34 @@ def render(code):
     st.markdown(f"### {view}   ·   {day:%a, %b %d}")
     if view == VIEWS[0]:
         overview(m, day, rows)
-    elif view == VIEWS[1]:
-        planner(m, filtered(m, day, ctx), ctx)
-    elif view == VIEWS[2]:
-        timeline(m, day, rows)
+    elif view in VIEWS[1:3]:
+        if isinstance(m, ReservationDispatch):
+            reservations(m, day, "Pickup" if view == "Arrivals" else "Drop-off", ctx)
+        else:
+            table([summary(m, r) for r in rows if r["movement"] + "s" == view])
     elif view == VIEWS[3]:
-        flights(m, rows, ctx)
+        planner(m, filtered(m, day, ctx), ctx)
     elif view == VIEWS[4]:
+        timeline(m, day, rows)
+    elif view == VIEWS[5]:
+        flights(m, rows, ctx)
+    elif view == VIEWS[6]:
         table(list(m.fleet(day)))
+        st.subheader("Driver availability")
+        assignments = [r for r in rows if r["status"] not in CLOSED]
+        table(
+            [
+                {
+                    "Driver": driver,
+                    "Schedule": " · ".join(
+                        f"{r['start']:%H:%M}–{end(r):%H:%M} {r['id']}"
+                        for r in assignments
+                        if r["driver"] == driver
+                    )
+                    or "Available",
+                }
+                for driver in m.drivers
+            ]
+        )
     else:
         reports(m, day, filtered(m, day, ctx))
