@@ -164,16 +164,31 @@ def assignment(m, guest, kind, ctx, existing=None):
 def reservations(m, day, kind, ctx):
     from .workspace import approve, communications, summary, table
 
-    a, b, c = st.columns([2, 1, 1])
+    a, b, c, d = st.columns([2, 1, 1, 1])
     search = a.text_input("Guest, confirmation or room")
     vip = b.selectbox("VIP status", ["All", "VIP", "Non-VIP"])
     status = c.selectbox(
         kind + " status", ["All", "Not Assigned", "Not Required", *FLOW, *CLOSED]
     )
+    category = d.selectbox("Party type", ["All", "Families", "Groups"])
     guests = m.guests(day, kind, search, vip, status)
+    if category == "Families":
+        guests = [g for g in guests if g["stay"]["children"]]
+    elif category == "Groups":
+        guests = [g for g in guests if g["market_code"] == "GROUP"]
     if not guests:
         st.info("No matching reservations. Change the operational date or filters.")
         return
+
+    def party(g):
+        stay = g["stay"]
+        size = stay["adults"] + stay["children"]
+        if stay["children"]:
+            return f"Family of {size}"
+        if g["market_code"] == "GROUP":
+            return f"Group of {size}"
+        return "Solo" if size == 1 else f"Party of {size}"
+
     rows = []
     for g in guests:
         stay = g["stay"]
@@ -183,6 +198,7 @@ def reservations(m, day, kind, ctx):
                 "Guest": g["full_name"],
                 "Room": g["room"],
                 "VIP": g["vip_code"],
+                "Party": party(g),
                 kind: m.status(g, kind),
                 "Guests": stay["adults"] + stay["children"],
                 "Room type": g["room_type"],
@@ -199,7 +215,7 @@ def reservations(m, day, kind, ctx):
         "Reservation",
         list(choices),
         format_func=lambda k: (
-            f"{choices[k]['full_name']} · {choices[k]['confirmation_number']} · {m.status(choices[k], kind)}"
+            f"{choices[k]['full_name']} · {choices[k]['confirmation_number']} · {party(choices[k])} · {choices[k]['vip_code'] or 'Standard'} · {m.status(choices[k], kind)}"
         ),
     )
     g = choices[selected]

@@ -1,5 +1,5 @@
 import socket
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -148,3 +148,54 @@ class ReservationTest(TestCase):
         self.assertFalse(model().rows or model().messages or model().flights)
         self.assertEqual(len(model().log), 1)
         self.assertEqual(model().dashboard(self.day), self.m.dashboard(self.day))
+
+    def test_daily_mix_and_empty_planner(self):
+        for code in ("harbor_demo", "coral_demo"):
+            m = ReservationDispatch(code)
+            guests = reservations(code)
+            for key in ("id", "confirmation_number"):
+                self.assertEqual(len(guests), len({g[key] for g in guests}))
+            occupied = set()
+            for g in guests:
+                stay = g["stay"]
+                for night in range(stay["nights"]):
+                    room_night = (
+                        g["room"],
+                        stay["arrival_date"] + timedelta(days=night),
+                    )
+                    self.assertNotIn(room_night, occupied)
+                    occupied.add(room_night)
+            for offset in range(-7, 8):
+                day = today(code) + timedelta(days=offset)
+                for kind in ("Pickup", "Drop-off"):
+                    rows = m.guests(day, kind)
+                    self.assertGreaterEqual(len(rows), 10)
+                    self.assertTrue(any(g["vip_code"] for g in rows))
+                    self.assertTrue(any(g["stay"]["children"] for g in rows))
+                    self.assertTrue(
+                        any(
+                            g["market_code"] == "GROUP" and g["stay"]["adults"] >= 7
+                            for g in rows
+                        )
+                    )
+                    self.assertTrue(
+                        all(m.status(g, kind) == "Not Assigned" for g in rows)
+                    )
+            m.sync()
+            self.assertFalse(m.rows or m.flights)
+
+    def test_group_stay_and_capacity(self):
+        m = self.m
+        group = next(
+            g for g in m.guests(self.day, "Pickup") if g["stay"]["adults"] >= 7
+        )
+        draft = self.draft(group, car="GCP-001", driver=m.drivers[0])
+        draft["pax"] = group["stay"]["adults"]
+        with self.assertRaisesRegex(ValueError, "passenger"):
+            m.save(draft)
+        pickup = m.save(dict(draft, car="GCP-005"))
+        departure = m.guests(
+            group["stay"]["departure_date"], "Drop-off", group["confirmation_number"]
+        )
+        self.assertEqual([g["id"] for g in departure], [pickup["reservation_id"]])
+        self.assertEqual(m.status(departure[0], "Drop-off"), "Not Assigned")
