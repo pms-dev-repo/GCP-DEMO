@@ -1,0 +1,20 @@
+.board {font: 13px var(--st-font, sans-serif); color:#19335a}
+.legend,.row,.ticks {display:flex; align-items:center}
+.legend {flex-wrap:wrap; gap:8px 22px; font-weight:600; margin:0 0 10px}
+.legend span::before {content:"";display:inline-block;background:var(--ink);width:10px;height:10px;border-radius:3px;margin-right:6px}
+.scroll {overflow:auto;border:1px solid #dce3ec;border-radius:10px;background:white}
+.row + .row {border-top:1px solid #e1e7ef}
+.row:nth-child(odd),.axis {background:#f6f8fc}
+.name {position:sticky;left:0;z-index:1;background:inherit;align-self:stretch;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:0 10px;width:174px;flex:none;font-weight:600;border-right:1px solid #dce3ec}
+.row:nth-child(even) .name {background:white}
+.name small {margin-top:4px;color:#62758d;font-size:11px}
+.axis {height:31px;font-size:11px;letter-spacing:.04em}
+.ticks,.lane {flex:1}
+.ticks span {flex:1;text-indent:4px}
+.lane {position:relative;background:linear-gradient(to right,#e2e9f1 1px,transparent 1px) 0 0/var(--step) 100%}
+.trip {position:absolute;height:61px;text-align:left;border:1px solid color-mix(in srgb,var(--ink) 26%,white);border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,white);color:#162d49;padding:4px 7px 6px;cursor:pointer;font:inherit;line-height:16px}
+.trip>* {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.trip span {font-size:11.5px}
+.trip span:last-of-type {color:var(--ink);font-weight:600}
+.trip i {position:absolute;bottom:0;height:4px;background:var(--ink);border-radius:3px}
+.trip:hover,.trip:focus-visible {outline:2px solid var(--ink);z-index:2}

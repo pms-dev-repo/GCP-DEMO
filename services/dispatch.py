@@ -168,21 +168,19 @@ class MockProvider:
     def problem(self, r, car, driver, start):
         if start.date() != r["day"] or (start + r["minutes"] * MIN).date() != r["day"]:
             return "Keep the entire trip within the operational day."
-        if bool(car) != bool(driver) or driver and driver not in self.drivers:
-            return "Select both vehicle and driver."
-        if not car:
-            return ""
-        if car not in self.cars or self.offline(car, r["day"]):
+        if driver and driver not in self.drivers:
+            return "Unknown driver."
+        if car and (car not in self.cars or self.offline(car, r["day"])):
             return "Vehicle out of service."
-        if self.cars[car][2] < r["pax"]:
+        if car and self.cars[car][2] < r["pax"]:
             return "Insufficient passenger capacity."
-        if self.cars[car][3] < r["bags"]:
+        if car and self.cars[car][3] < r["bags"]:
             return "Insufficient luggage capacity."
         for other in self.select(r["day"]):
             if other["id"] == r["id"] or other["status"] == "Cancelled":
                 continue
             if start < end(other) and other["start"] < start + r["minutes"] * MIN:
-                if other["car"] == car or other["driver"] == driver:
+                if (car and other["car"] == car) or (driver and other["driver"] == driver):
                     return f"Scheduling conflict with {other['id']} until {end(other):%H:%M}. Change vehicle, driver or time."
         return ""
 

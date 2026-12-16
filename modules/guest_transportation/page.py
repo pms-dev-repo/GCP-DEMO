@@ -717,8 +717,10 @@ def _render_daily_planner_history(client_code: str, timezone: ZoneInfo) -> None:
 
 def render() -> None:
     from modules.guest_transportation.workspace import render as dispatch
+    board = st.container()
     if not st.toggle("Use active property’s original Daily Planner", key="original_planner"):
-        dispatch(get_active_client_code())
+        with board:
+            dispatch(get_active_client_code())
         return
     client_code = get_active_client_code()
     config = load_client_config(client_code)

@@ -1,6 +1,7 @@
 """Session-owned dispatch for the commercial reservation providers."""
 
-from datetime import datetime
+from datetime import datetime, time, timedelta
+from itertools import zip_longest
 
 from services.dispatch import MIN, MockProvider, now
 from services.guest_service import load_guests
@@ -17,6 +18,89 @@ class ReservationDispatch(MockProvider):
         self.declined = set()
         self.load_fleet()
         self.sync()
+
+    @classmethod
+    def commercial(cls, code):
+        model = cls(code)
+        for offset in range(-7, 8):
+            model._seed_day(model.day + timedelta(days=offset))
+        model.log.clear()
+        model.sync("Opening manifest")
+        return model
+
+    def _seed_day(self, day):
+        # Reserve the first guest of each list for the interactive walkthrough.
+        lists = [self.guests(day, kind) for kind in DIRECTIONS]
+        count = round(sum(map(len, lists)) * 0.60)
+        selected = [
+            g
+            for pair in zip_longest(*(rows[1:] for rows in lists))
+            for g in pair
+            if g is not None
+        ][:count]
+        cars = list(self.cars)
+        for i, guest in enumerate(selected):
+            pickup = guest["stay"]["arrival_date"] == day
+            kind = "Pickup" if pickup else "Drop-off"
+            airport, carrier, airline, city = self.routes[i % len(self.routes)]
+            start = datetime.combine(day, time(6)) + MIN * (
+                i * 790 // max(1, count - 1)
+            )
+            flight = start + MIN * (-45 if pickup else 210)
+            hotel, terminal = "GCP Hotel", airport + " Airport"
+            stay = guest["stay"]
+            pax = stay["adults"] + stay["children"]
+            draft = self.draft(
+                guest,
+                kind,
+                flight.time(),
+                airport,
+                airline,
+                f"{carrier}{310 + i * 23}",
+                id="",
+                start=start,
+                pax=pax,
+                bags=pax,
+                minutes=65 if airport == "LGA" else 85,
+                location=terminal if pickup else hotel,
+                destination=hotel if pickup else terminal,
+                type="Private Transfer",
+                provider="",
+                usd=150 + 15 * pax,
+                notes=(
+                    "Meet at arrivals with name board."
+                    if pickup
+                    else "Meet in the hotel lobby."
+                )
+                + (" Child seat requested." if stay["children"] else ""),
+            )
+            draft["schedule"]["origin" if pickup else "destination"] = city
+            driver = self.drivers[i % len(self.drivers)]
+            rotation = i % len(cars)
+            car = next(
+                (
+                    v
+                    for v in cars[rotation:] + cars[:rotation]
+                    if not self.problem(draft, v, driver, start)
+                ),
+                "",
+            )
+            if day >= self.day and i == count - 2:
+                car = ""
+            if day >= self.day and i == count - 1 and car:
+                driver = ""
+            row = self.save(dict(draft, car=car, driver=driver))
+            if not car or not driver:
+                continue
+            if day < self.day or (day == self.day and i < 3):
+                row["status"] = "Completed"
+                self.flight(row).update(status="Landed", initial="Landed")
+            elif day == self.day and i == 3:
+                row["status"] = "In Progress"
+            elif i % 3:
+                row["status"] = "Confirmed"
+            if day == self.day and i == 6:
+                self.flight(row).update(status="Delayed", initial="Delayed", shift=35)
 
     def sync(self, action="Refresh", row=None):
         self.log.insert(

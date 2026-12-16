@@ -128,7 +128,11 @@ class ReservationTest(TestCase):
         def model():
             return app.session_state["demo_data"][self.code]["dispatch"]["model"]
 
-        self.assertFalse(model().rows)
+        self.assertEqual(app.radio[0].value, "Timeline")
+        baseline = ReservationDispatch.commercial(self.code)
+        self.assertTrue(model().rows)
+        self.assertEqual(model().rows, baseline.rows)
+        self.assertIn("Assign Pickup", [b.label for b in app.button])
         # Cloud reloads can leave an earlier provider class in an active session.
         with patch(
             "modules.guest_transportation.workspace.ReservationDispatch",
@@ -145,9 +149,11 @@ class ReservationTest(TestCase):
         for label in ("Reset Demo", "Confirm"):
             next(b for b in app.button if b.label == label).click().run()
             self.assertFalse(app.exception)
-        self.assertFalse(model().rows or model().messages or model().flights)
+        self.assertFalse(model().messages)
+        self.assertEqual(model().rows, baseline.rows)
+        self.assertEqual(model().flights, baseline.flights)
         self.assertEqual(len(model().log), 1)
-        self.assertEqual(model().dashboard(self.day), self.m.dashboard(self.day))
+        self.assertEqual(model().dashboard(self.day), baseline.dashboard(self.day))
 
     def test_daily_mix_and_empty_planner(self):
         for code in ("harbor_demo", "coral_demo"):
@@ -199,3 +205,51 @@ class ReservationTest(TestCase):
         )
         self.assertEqual([g["id"] for g in departure], [pickup["reservation_id"]])
         self.assertEqual(m.status(departure[0], "Drop-off"), "Not Assigned")
+
+    def test_commercial_schedule(self):
+        from modules.guest_transportation.timeline import movements, trip_block
+
+        m = ReservationDispatch.commercial(self.code)
+        for offset in range(-7, 8):
+            day = m.day + timedelta(days=offset)
+            eligible = list(movements(m, day, "All Reservations"))
+            rows = m.select(day)
+            self.assertEqual(len(rows), round(0.6 * len(eligible)))
+            self.assertEqual(len(list(movements(m, day, "Assigned"))), len(rows))
+            self.assertEqual(
+                len(list(movements(m, day, "Not Assigned"))), len(eligible) - len(rows)
+            )
+            valid = {(g["id"], kind) for g, kind, _ in eligible}
+            self.assertEqual({r["kind"] for r in rows}, {"Pickup", "Drop-off"})
+            for r in rows:
+                self.assertIn((r["reservation_id"], r["kind"]), valid)
+                self.assertFalse(m.problem(r, r["car"], r["driver"], r["start"]))
+        today_rows = m.select(m.day)
+        self.assertTrue(
+            {"Confirmed", "Completed", "Assigned", "In Progress"}
+            <= {r["status"] for r in today_rows}
+        )
+        self.assertTrue(any(not r["car"] and r["driver"] for r in today_rows))
+        self.assertTrue(any(r["car"] and not r["driver"] for r in today_rows))
+        self.assertIn("Delayed", {trip_block(m, r)["mark"] for r in today_rows})
+        self.assertNotIn(self.g["id"], {r["reservation_id"] for r in today_rows})
+        before = len(today_rows)
+        new = m.save(self.draft())
+        self.assertEqual(len(m.select(m.day)), before + 1)
+        self.assertEqual(trip_block(m, new)["car"], "")
+        m.transition(new, "Cancelled")
+        m.decline(self.g, "Pickup")
+        self.assertEqual(len(list(movements(m, m.day, "Not Required"))), 1)
+
+    def test_partial_resource_conflicts(self):
+        m = self.m
+        arrival = m.save(self.draft(driver=m.drivers[0]))
+        departure = m.guests(self.day, "Drop-off")[0]
+        draft = self.draft(departure, "Drop-off", driver=m.drivers[0])
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            m.save(draft)
+        other = m.save(dict(draft, driver="", car="GCP-001"))
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            m.update(arrival, "GCP-001", m.drivers[0], arrival["start"], "")
+        with self.assertRaisesRegex(ValueError, "driver"):
+            m.transition(other, "Confirmed")

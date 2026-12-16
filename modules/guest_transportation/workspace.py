@@ -9,6 +9,7 @@ from services.dispatch import CLOSED, FLOW, MIN, PENDING, MockProvider, end, now
 from services.reservation_dispatch import ReservationDispatch
 
 from .reservations import assignment, reservations
+from .timeline import cards, operational_board
 
 VIEWS = [
     "Overview",
@@ -167,9 +168,11 @@ def overview(m, day, rows):
         )
     with right:
         st.subheader("Operational alerts")
-        missing = sum(not r["car"] and r["status"] not in CLOSED for r in rows)
+        missing = sum(
+            not (r["car"] and r["driver"]) and r["status"] not in CLOSED for r in rows
+        )
         if missing:
-            st.info(f"{missing} services need a driver and vehicle.")
+            st.info(f"{missing} services need a driver or vehicle.")
         alerts(m, rows)
 
 
@@ -576,16 +579,16 @@ def render(code):
     data = store(code)
     if "dispatch" not in data:
         data["dispatch"] = dict(
-            model=MockProvider() if code == "demo" else ReservationDispatch(code),
+            model=MockProvider()
+            if code == "demo"
+            else ReservationDispatch.commercial(code),
             key=uuid4().hex,
         )
     ctx = data["dispatch"]
     m, key = ctx["model"], ctx["key"]
     guides = GUIDES if hasattr(m, "guests") else SCENARIOS
-    st.title("Guest Transportation")
-    st.caption(
-        "GCP HOTEL   /   NEW YORK    ·    Connected Transportation Management for Hotels    ·    Simulated OPERA Cloud"
-    )
+    heading = st.container()
+    kpis = st.container(key="dispatch_metrics")
     a, b, c, d, e, g = st.columns([2, 1, 1, 1, 2, 1.5], vertical_alignment="center")
     datekey = key + "date"
     day = (
@@ -620,15 +623,7 @@ def render(code):
             "Restore GCP Hotel transfers and clear dispatch histories in this session?",
             lambda: data.pop("dispatch"),
         )
-    latest = m.log[0]
-    with st.expander(
-        f"OPERA Cloud · Simulated   /   Transportation Functionality   /   Last sync {latest['New York']}"
-    ):
-        st.caption(
-            "GCP Hotel · America/New_York · Success · OPERA simulation covers requirement, airport transfer, carrier, flight, ETA, station, source and notes. Dispatch, pickup times, rates and messages remain in GCP."
-        )
-        st.button("Sync with OPERA", on_click=m.sync)
-        table(m.log)
+    sync_panel = st.container()
     if ctx.get("scenario"):
         st.info(ctx["scenario"] + "   ·   " + guides[ctx["scenario"]][-1])
         st.button("End scenario", on_click=ctx.pop, args=("scenario",))
@@ -636,10 +631,33 @@ def render(code):
         "Workspace",
         VIEWS,
         horizontal=True,
+        index=4 if hasattr(m, "guests") else 0,
         key=key + "view",
         label_visibility="collapsed",
     )
     rows = m.select(day)
+    if view == "Timeline" and hasattr(m, "guests"):
+        with kpis:
+            cards(m, day)
+        operational_board(m, day, rows, ctx)
+        sync_panel = st.container()
+    else:
+        heading.title("Guest Transportation")
+        heading.caption(
+            "GCP Hotel · New York · Connected Transportation Management for Hotels · Simulated OPERA Cloud"
+        )
+    with sync_panel:
+        latest = m.log[0]
+        with st.expander(
+            f"OPERA Cloud · Simulated   /   Transportation Functionality   /   Last sync {latest['New York']}"
+        ):
+            st.caption(
+                "GCP Hotel · America/New_York · Success · OPERA simulation covers requirement, airport transfer, carrier, flight, ETA, station, source and notes. Dispatch, pickup times, rates and messages remain in GCP."
+            )
+            st.button("Sync with OPERA", on_click=m.sync)
+            table(m.log)
+    if view == "Timeline" and hasattr(m, "guests"):
+        return
     st.markdown(f"### {view}   ·   {day:%a, %b %d}")
     if view == VIEWS[0]:
         overview(m, day, rows)
