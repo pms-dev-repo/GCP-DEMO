@@ -135,7 +135,7 @@ def alerts(m, rows):
 
 def overview(m, day, rows):
     metrics = m.metrics(day)
-    cards = m.dashboard(day) if isinstance(m, ReservationDispatch) else metrics
+    cards = m.dashboard(day) if hasattr(m, "guests") else metrics
     for i in range(0, len(cards), 4):
         for col, label in zip(st.columns(4), list(cards)[i : i + 4]):
             col.metric(label, cards[label], border=True)
@@ -264,7 +264,7 @@ def planner(m, rows, ctx):
     )
     dirty = False
     if status in (PENDING, "Assigned", "Confirmed"):
-        if isinstance(m, ReservationDispatch) and st.button("Edit Transfer"):
+        if hasattr(m, "guests") and st.button("Edit Transfer"):
             guest = next(
                 g
                 for g in m.guests(r["day"], r["kind"])
@@ -556,7 +556,7 @@ def flights(m, rows, ctx):
 def launch(ctx, m, name):
     from services.dispatch import simulate
 
-    if isinstance(m, ReservationDispatch):
+    if hasattr(m, "guests"):
         view, _ = GUIDES[name]
         ctx.update(key=uuid4().hex, scenario=name, filters={})
         st.session_state[ctx["key"] + "view"] = VIEWS[view]
@@ -581,7 +581,7 @@ def render(code):
         )
     ctx = data["dispatch"]
     m, key = ctx["model"], ctx["key"]
-    guides = GUIDES if isinstance(m, ReservationDispatch) else SCENARIOS
+    guides = GUIDES if hasattr(m, "guests") else SCENARIOS
     st.title("Guest Transportation")
     st.caption(
         "GCP HOTEL   /   NEW YORK    ·    Connected Transportation Management for Hotels    ·    Simulated OPERA Cloud"
@@ -644,7 +644,7 @@ def render(code):
     if view == VIEWS[0]:
         overview(m, day, rows)
     elif view in VIEWS[1:3]:
-        if isinstance(m, ReservationDispatch):
+        if hasattr(m, "guests"):
             reservations(m, day, "Pickup" if view == "Arrivals" else "Drop-off", ctx)
         else:
             table([summary(m, r) for r in rows if r["movement"] + "s" == view])

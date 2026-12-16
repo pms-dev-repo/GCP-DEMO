@@ -129,6 +129,16 @@ class ReservationTest(TestCase):
             return app.session_state["demo_data"][self.code]["dispatch"]["model"]
 
         self.assertFalse(model().rows)
+        # Cloud reloads can leave an earlier provider class in an active session.
+        with patch(
+            "modules.guest_transportation.workspace.ReservationDispatch",
+            type("Reloaded", (), {}),
+        ):
+            app.run()
+            self.assertIn("Pickups Assigned", [card.label for card in app.metric])
+            app.radio[0].set_value("Arrivals").run()
+            self.assertIn("Assign Pickup", [b.label for b in app.button])
+        app.radio[0].set_value("Overview").run()
         r = model().save(self.draft())
         send(model(), r, "Email", False)
         model().sync()
