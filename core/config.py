@@ -6,8 +6,8 @@ from core.module_registry import MODULES
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 PROPERTIES = (
-    {"code": "coral_demo", "name": "Coral Bay Resort", "timezone": "America/Barbados"},
-    {"code": "harbor_demo", "name": "Harbor House Hotel", "timezone": "America/New_York"},
+    {"code": "coral_demo", "name": "GCP Hotel", "timezone": "America/New_York"},
+    {"code": "harbor_demo", "name": "GCP Hotel", "timezone": "America/New_York"},
 )
 
 

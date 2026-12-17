@@ -99,14 +99,14 @@ def _build_statement(reservation, window, *, generated_at, diagnostic, stored=No
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=36, rightMargin=36,
         topMargin=61 if warning else 42, bottomMargin=55,
-        title="Sandy Lane " + title, author="GCP")
+        title="GCP Hotel " + title, author="GCP")
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="BillingBody", fontName="Helvetica", fontSize=8, leading=11,
                               textColor=colors.HexColor("#253843"), splitLongWords=True))
     styles.add(ParagraphStyle(name="BillingMoney", parent=styles["BillingBody"], alignment=2))
     def p(text, style="BillingBody"):
         return Paragraph(escape(str(text if text is not None else "Not supplied")), styles[style])
-    story = [p("SANDY LANE", "Title"), p(title, "Heading2"),
+    story = [p("GCP HOTEL", "Title"), p(title, "Heading2"),
              p("Generated " + generated_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")), Spacer(1, 12)]
     codes = sorted({m.currency for t in window.transactions for m in (t.debit, t.credit) if m} |
                    ({window.balance.currency} if window.balance else set()))
@@ -209,7 +209,7 @@ def _build_guest_statement(statement):
     pale = colors.HexColor("#F2F5F1")
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=38, rightMargin=38,
-        topMargin=68, bottomMargin=65, title="Sandy Lane " + statement.title,
+        topMargin=68, bottomMargin=65, title="GCP Hotel " + statement.title,
         author="GCP", invariant=1)
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name="GuestBody", fontName="Helvetica", fontSize=8.5,
@@ -290,7 +290,7 @@ def _build_guest_statement(statement):
         canvas.saveState()
         canvas.setFillColor(ink)
         canvas.setFont("Times-Roman",20)
-        canvas.drawString(38,A4[1]-35,"SANDY LANE")
+        canvas.drawString(38,A4[1]-35,"GCP HOTEL")
         canvas.setFont("Helvetica",7)
         canvas.drawRightString(A4[0]-38,A4[1]-32,"GCP | GUEST SERVICES")
         canvas.setStrokeColor(ink)

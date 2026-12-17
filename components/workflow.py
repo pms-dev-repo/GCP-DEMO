@@ -414,7 +414,7 @@ def render_workflow(guest: dict[str, Any]) -> None:
                     )
                     if manual_email:
                         render_guest_letter_email(
-                            guest, pdf_bytes, filename="Sandy_Lane_Guest_Letter.pdf",
+                            guest, pdf_bytes, filename="GCP_Hotel_Guest_Letter.pdf",
                             key=f"standard_letter_email_{guest_id}",
                         )
                 except OSError as exc:

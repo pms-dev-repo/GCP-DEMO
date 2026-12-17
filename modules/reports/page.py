@@ -237,7 +237,7 @@ def _render_table(title: str, frame: pd.DataFrame) -> None:
 def _render_daily_figures(client_code: str) -> None:
     st.subheader("Daily Figures")
     if st.button(
-        "Reload demo figures",
+        "Reload figures",
         key="sync_daily_figures_ohip",
         type="primary",
     ):
@@ -245,7 +245,7 @@ def _render_daily_figures(client_code: str) -> None:
             with st.spinner("Loading the current Daily Planner snapshot from fixtures..."):
                 result = sync_daily_planner(client_code)
             st.success(
-                f"Demo refresh completed: {result.get('rows_loaded', 0)} rows."
+                f"Refresh completed: {result.get('rows_loaded', 0)} rows."
             )
         except DemoDataError as exc:
             st.error(str(exc))
@@ -439,7 +439,7 @@ def _render_report_catalog() -> None:
     with folio_column:
         with st.container(border=True):
             st.markdown("### 🧾 Guest Folios")
-            st.caption("Search guest folios by guest name or room, then preview, download, or simulate email delivery.")
+            st.caption("Search guest folios by guest name or room, then preview, download, or preview emails.")
             st.button(
                 "🧾 Open Guest Folios",
                 key="open_guest_folios",

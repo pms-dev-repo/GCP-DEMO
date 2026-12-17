@@ -9,7 +9,7 @@ class SmsLoadError(Exception):
 
 def load_sms_departures(code, day):
     return [{**guest, "eligible": guest["room"] != "203", "phone_masked": "••• 010" + guest["room"][-1],
-             "ineligible_reason": "Demo opt-out"}
+             "ineligible_reason": "Opted out"}
             for guest in reservations(code) if guest["stay"]["departure_date"] == day
             and guest["reservation_status"] != "Cancelled"]
 

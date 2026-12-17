@@ -55,12 +55,12 @@ def render_letter_document(kind, guest):
         if pdf_key in pdfs:
             st.download_button("⬇ Download Final PDF", pdfs[pdf_key][0], f"{key}.pdf",
                                key=f"pdf_{key}", mime="application/pdf", width="stretch")
-        if st.button("📧 Simulate email", key=f"send_{key}", width="stretch",
+        if st.button("📧 Record email preview", key=f"send_{key}", width="stretch",
                      disabled=pdf_key not in pdfs or not guest.get("email")):
             st.session_state.email_sent[guest_id] = True
             record("Email", guest["email"], document)
-            add_activity(guest_id, "Simulated email recorded.")
-            st.success("Simulated email recorded locally.")
+            add_activity(guest_id, "Email preview recorded.")
+            st.success("Preview recorded. No email was sent.")
 
     with content_col:
         rows = (("Template", title), ("Language", "English"), ("Output", "Microsoft Word (.docx)"),
@@ -99,12 +99,12 @@ def render_guest_letter_workspace(guests):
         st.dataframe([{"Guest": guest["full_name"], "Room": guest["room"],
                        "Confirmation": guest["confirmation_number"], "Movement": guest["movement"]}
                       for guest in selected], hide_index=True)
-        if st.button("Simulate batch email", key="send_batch_letters"):
+        if st.button("Record batch preview", key="send_batch_letters"):
             for guest in selected:
                 kind = "Arrival" if guest["movement"] == "Arrivals" else "Departure"
                 st.session_state.email_sent[guest["id"]] = True
                 record("Batch email", guest["email"], preview(kind, guest))
-            st.success(f"{len(selected)} simulated emails recorded locally.")
+            st.success(f"{len(selected)} previews recorded. No emails were sent.")
         return
     guest_id = st.session_state.selected_guest_id
     guest = next(item for item in guests if item["id"] == guest_id)
@@ -123,4 +123,4 @@ def render_history():
     if history:
         st.dataframe(history, width="stretch", hide_index=True)
     else:
-        st.info("Generated documents and simulated communications will appear here.")
+        st.info("Generated documents and communication previews will appear here.")

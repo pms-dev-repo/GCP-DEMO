@@ -22,14 +22,14 @@ def format_guest_letter_date(value):
 
 
 CONFIRMATION_TEMPLATES = {
-    "classic": "Sandy Lane Classic",
+    "classic": "GCP Hotel Classic",
     "customized": "Customized Guest Confirmation",
-    "v2": "Sandy Lane Confirmation Letter v2",
+    "v2": "GCP Hotel Confirmation Letter v2",
 }
 
 
 def _confirmation_template_id(kind: str, template: str = "classic") -> str:
-    path = f"gcp/confirmation-letters/sandy-lane/{kind}"
+    path = f"gcp/confirmation-letters/gcp-hotel/{kind}"
     if template != "classic":
         path += f"/{template}"
     return str(uuid5(NAMESPACE_URL, path))
@@ -39,21 +39,21 @@ def _reference_confirmation(letter: str, context: dict[str, str]) -> tuple[str, 
     guest_name = context["guest_full_name"] or "Guest"
     if letter == "customized":
         intro = (
-            "Thank you for making your reservation at the Sandy Lane Hotel & Golf Club, Barbados. "
+            "Thank you for making your reservation at GCP Hotel in New York. "
             "We have reserved the following accommodations for you."
         )
         closing = "We look forward to having you as our guest."
         signature = "Best regards,\nReservations Office"
     else:
         intro = (
-            "Thank you for choosing Sandy Lane. The Sandy Lane team looks forward to welcoming "
-            "you to the resort and to sharing everything that makes Sandy Lane your home away from home."
+            "Thank you for choosing GCP Hotel. The GCP Hotel team looks forward to welcoming "
+            "you to our hotel and to sharing everything that makes GCP Hotel your home away from home."
         )
         closing = (
-            "Personalize Your Stay\nOur Reservations team can help you plan golf, spa, tennis "
+            "Personalize Your Stay\nOur Reservations team can help you plan transportation "
             "and dining before arrival. Please contact reservations@example.invalid."
         )
-        signature = "Kind regards,\nReservations\nSandy Lane"
+        signature = "Kind regards,\nReservations\nGCP Hotel"
 
     fields = {
         "Arrival": format_guest_letter_date(context["arrival_date"]),
@@ -71,9 +71,7 @@ def _reference_confirmation(letter: str, context: dict[str, str]) -> tuple[str, 
     apply_classic_letterhead(document)
     document.core_properties.title = CONFIRMATION_TEMPLATES[letter]
     if letter == "v2":
-        hero = document.add_paragraph()
-        hero.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        hero.add_run().add_picture(str(LOGO.with_name("sandy_lane_confirmation_resort.jpg")), width=Inches(4.7))
+        document.add_heading("GCP Hotel · New York", level=2)
     use_classic_title(document.add_paragraph("Reservation Confirmation"))
     document.add_paragraph(greeting)
     document.add_paragraph(intro)
@@ -103,13 +101,13 @@ def _sandy_lane_document(guest, kind, selected):
         return CONFIRMATION_TEMPLATES[selected], preview, data
     detail = "confirmed" if kind == "confirmation" else "cancelled"
     name = f"Reservation {'Confirmation' if kind == 'confirmation' else 'Cancellation'}"
-    lines = [f'Dear {guest["full_name"]},', f"Your reservation at Sandy Lane has been {detail}.",
+    lines = [f'Dear {guest["full_name"]},', f"Your reservation at GCP Hotel has been {detail}.",
              f'Confirmation number: {guest["confirmation_number"]}',
              f'Arrival: {format_guest_letter_date(stay["arrival_date"])}',
              f'Departure: {format_guest_letter_date(stay["departure_date"])}']
     if kind == "confirmation":
         lines.append(f'Room type: {guest["room_type"]}')
-    lines.extend(("Kind regards,", "Reservations", "Sandy Lane"))
+    lines.extend(("Kind regards,", "Reservations", "GCP Hotel"))
     document = Document()
     apply_classic_letterhead(document)
     use_classic_title(document.add_paragraph(name))
@@ -166,7 +164,7 @@ def _render_sandy_lane_letter(guest, kind):
     event = next(iter(_acceptances(guest)), None)
     with st.container(border=True):
         if event:
-            st.success(f'Email status · Simulated · {event["accepted_at"]}')
+            st.success(f'Email preview recorded · Not sent · {event["accepted_at"]}')
         else:
             st.info("Email status · No send recorded")
     selected = "classic"
@@ -267,7 +265,7 @@ def _render_confirmation_batch(guests):
         return
     st.download_button("Download letter PDFs", batch[1], "confirmation-letters.zip", mime="application/zip")
     if batch[3]:
-        st.success("Batch email delivery simulated.")
+        st.success("Batch recorded. No emails were sent.")
         return
     confirmed = st.checkbox("I reviewed the letters and recipients", key="sandy_batch_review")
     if st.button("Send batch email", disabled=not confirmed, key="sandy_batch_send"):

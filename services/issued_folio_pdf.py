@@ -81,7 +81,7 @@ def build_issued_folio_pdf(row):
         canvas.setFillColor(ink)
         y = A4[1]
         canvas.setFont("Times-Roman", 21)
-        canvas.drawString(36, y - 39, "Sandy Lane")
+        canvas.drawString(36, y - 39, "GCP Hotel")
         canvas.setFont("Helvetica-Bold", 10)
         canvas.drawString(36, y - 63, "Folio statement")
         metadata = (
@@ -93,7 +93,7 @@ def build_issued_folio_pdf(row):
         identifiers = (
             ("Folio no.", number), ("Issue date", issue_date),
             ("Room no.", row.get("Room") or reservation.room), ("Window", window.number),
-            ("Cashier no.", "DEMO"),
+            ("Cashier no.", "104"),
         )
         for x, fields in ((36, metadata), (315, identifiers)):
             for i, (label, value) in enumerate(fields):
@@ -106,7 +106,7 @@ def build_issued_folio_pdf(row):
             canvas.setFont("Helvetica-Bold", 9)
             canvas.drawString(36, y - 200, "INCOMPLETE BILLING DETAIL - NOT AN OFFICIAL INVOICE")
         canvas.setFont("Helvetica", 7)
-        canvas.drawString(36, 22, "GCP commercial demo - fictitious billing data.")
+        canvas.drawString(36, 22, "GCP Hotel | Statement for review")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=page, onLaterPages=page)

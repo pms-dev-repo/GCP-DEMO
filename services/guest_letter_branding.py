@@ -1,10 +1,10 @@
-"""Approved classic Sandy Lane letterhead."""
+"""Approved classic GCP Hotel letterhead."""
 from pathlib import Path
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches, Pt, RGBColor
 
-LOGO = Path(__file__).resolve().parents[1] / "assets" / "sandy_lane_logo.png"
+LOGO = Path(__file__).resolve().parents[1] / "assets" / "gcp_logo.png"
 
 
 def use_classic_title(paragraph) -> None:

@@ -229,11 +229,11 @@ def _review_batch_email(targets, cached, sender, label, module, client, actor, b
         st.session_state.pop(batch_key, None)
         st.warning("A letter changed. Prepare the email batch again to use the active version.")
         return
-    subject = st.text_input("Batch email subject", value=f"{label} · Sandy Lane", max_chars=250,
+    subject = st.text_input("Batch email subject", value=f"{label} · GCP Hotel", max_chars=250,
                             key=f"{module}_batch_subject_{batch_id}")
-    body = st.text_area("Batch email message", value="Please find your Sandy Lane letter attached.",
+    body = st.text_area("Batch email message", value="Please find your GCP Hotel letter attached.",
                         max_chars=5000, key=f"{module}_batch_body")
-    subject = " ".join(subject.splitlines()).strip() or "Your Sandy Lane letter"
+    subject = " ".join(subject.splitlines()).strip() or "Your GCP Hotel letter"
     attempts = st.session_state.setdefault(f"{module}_batch_mail_attempts_{client}_{actor}", {})
     keys = [(sender, guest["reservation_id"], template, version, recipient.lower())
             for (guest, template, recipient, _, _), (version, _, _) in zip(targets, prepared)]
@@ -348,7 +348,7 @@ def _render_active_pdf(guest: dict, selected: str, version: int, docx_bytes: byt
         st.caption(f"PDF attachment · Active version v{version}")
         render_guest_letter_email(
             guest, cached[1], filename=filename, key=f"{key}_email", module=module,
-            document=(selected, version), subject=f"Your Sandy Lane {letter_name.lower()}",
+            document=(selected, version), subject=f"Your GCP Hotel {letter_name.lower()}",
             inline=True,
         )
 

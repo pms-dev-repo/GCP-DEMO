@@ -1,4 +1,4 @@
-"""Sandy Lane live folio UI. No remote calls on navigation or ordinary reruns."""
+"""GCP Hotel live folio UI. No remote calls on navigation or ordinary reruns."""
 from io import BytesIO
 from decimal import Decimal
 from xml.sax.saxutils import escape
@@ -95,8 +95,8 @@ def build_ohip_folio_pdf(window):
     stream = BytesIO()
     styles = getSampleStyleSheet()
     document = SimpleDocTemplate(stream, pagesize=landscape(A4), leftMargin=24, rightMargin=24,
-                                 topMargin=24, bottomMargin=24, title="Sandy Lane Guest Folio - OHIP read view")
-    story = [Paragraph("Sandy Lane - Guest Folio", styles["Title"]),
+                                 topMargin=24, bottomMargin=24, title="GCP Hotel Guest Folio - OHIP read view")
+    story = [Paragraph("GCP Hotel - Guest Folio", styles["Title"]),
              Paragraph(f"Window {window.number} | Currency {escape(window.currency)} | Current folio postings complete", styles["Normal"]),
              Paragraph("Read-only OHIP view; excludes folio history. Not a newly issued invoice. Missing amounts are not zero.", styles["Normal"]),
              Paragraph("Oracle window balance: " + amount_text(window.balance[0] if window.balance else None), styles["Normal"]), Spacer(1, 12)]
@@ -197,7 +197,7 @@ def render(property_code, property_name):
     if st.session_state.get("live_folio_scope") != scope:
         clear_state()
         st.session_state.live_folio_scope = scope
-    st.caption("Sandy Lane | Enterprise ESANDY | Hotel SANDYL. Explicit read actions only; no database fallback or payment/posting operations.")
+    st.caption("GCP Hotel. Explicit read actions only; no database fallback or payment/posting operations.")
     from modules.reports.folio_diagnostic_preflight import render as render_preflight
     render_preflight(property_code)
     with st.form("live_folio_search"):

@@ -17,8 +17,8 @@ def load_transportation_guests(code, day=None):
                 **guest, "id": guest_id, "movement": direction,
                 "transport": {"transportation_required": guest["room"] != "202",
                               "transfer": "Airport", "carrier": "DB", "transport_number": "DB254",
-                              "eta": "14:15", "station": "BGI", "source_type": "Air",
-                              "opera_notes": "Demo transfer from main terminal"},
+                              "eta": "14:15", "station": "JFK", "source_type": "Air",
+                              "opera_notes": "Transfer from main terminal"},
                 "transport_assignment": store(code).get("transport", {}).get(guest_id, {}),
             })
     return result

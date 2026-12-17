@@ -21,7 +21,8 @@ class DemoTest(unittest.TestCase):
     def setUp(self):
         app_path = Path(__file__).resolve().parents[1] / "app.py"
         self.app = AppTest.from_file(str(app_path), default_timeout=15).run()
-        self.click("Sign in")
+        self.assert_clean()
+        self.assertFalse(any(b.label=="Sign in" for b in self.app.button))
 
     def assert_clean(self):
         self.assertEqual(list(self.app.exception), [])
@@ -118,7 +119,7 @@ class DemoTest(unittest.TestCase):
         self.click("Generate PDF preview")
         next(box for box in self.app.checkbox if box.label.startswith("I reviewed")).check().run()
         self.click("Send email")
-        self.assertTrue(any("Email status · Simulated" in item.value for item in self.app.success))
+        self.assertTrue(any("Email preview recorded · Not sent" in item.value for item in self.app.success))
         self.open("guest_folios")
         self.click("Search")
         self.assertEqual(len(self.app.dataframe[0].value), 2)
@@ -141,3 +142,22 @@ class DemoTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublicDocumentBranding(unittest.TestCase):
+    def test_confirmation_templates(self):
+        from modules.confirmation_letters.page import CONFIRMATION_TEMPLATES, _sandy_lane_document
+        from services.demo_documents import build_sandy_lane_letter_pdf
+        from zipfile import ZipFile
+        import pypdfium2 as pdfium
+
+        guest = reservations("coral_demo")[0]
+        for variant in CONFIRMATION_TEMPLATES:
+            name, body, docx = _sandy_lane_document(guest, "confirmation", variant)
+            with ZipFile(BytesIO(docx)) as archive:
+                xml = archive.read("word/document.xml").decode()
+            pdf = pdfium.PdfDocument(build_sandy_lane_letter_pdf(name,body,variant))
+            text = "".join(page.get_textpage().get_text_range() for page in pdf)
+            for output in (body,xml,text):
+                self.assertIn("GCP Hotel",output)
+                self.assertNotRegex(output.lower(),r"sandy[ _-]?lane|barbados")

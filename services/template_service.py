@@ -163,9 +163,9 @@ def preview_values(property_name: str) -> dict[str, str]:
         "guest_name": "Alex Guest", "guest_full_name": "Alex Guest", "full_name": "Alex Guest",
         "hotel_name": property_name, "property_name": property_name, "confirmation_number": "EXAMPLE",
         "arrival_date": "10 October 2026", "departure_date": "15 October 2026",
-        "room_number": "101", "room_type": "Sample room type", "salutation": "Mx",
+        "room_number": "101", "room_type": "Deluxe King", "salutation": "Mx",
         "letter_date": "5 October 2026", "eta": "15:00", "email": "guest@example.invalid",
-        "cancellation_date": "5 October 2026", "cancellation_reason": "Sample reason",
-        "guest_link": "[Sample private link]", "purpose": "Sample guest communication",
-        "expires_at": "Sample expiry date",
+        "cancellation_date": "5 October 2026", "cancellation_reason": "Change of plans",
+        "guest_link": "[Private link]", "purpose": "Guest communication",
+        "expires_at": "10 October 2026",
     }

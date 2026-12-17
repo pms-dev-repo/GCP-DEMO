@@ -68,7 +68,7 @@ def render() -> None:
     max_bulk = int(sms_config.get("max_bulk_recipients") or 100)
 
     st.markdown("## Guest SMS")
-    st.caption("Preview and simulate departure messages using demo reservations")
+    st.caption("Personalize departure messages for selected guests.")
     selected_date = st.date_input(
         "Departure date", value=today(client_code) + timedelta(days=1), key="sms_departure_date"
     )
@@ -77,11 +77,11 @@ def render() -> None:
         return
 
     refresh = st.button(
-        "Reload demo departures", key="sms_refresh_from_opera",
+        "Reload departures", key="sms_refresh_from_opera",
         help="Reload the selected departure date, including current guest phone numbers.",
     )
     try:
-        with st.spinner("Loading demo departures..."):
+        with st.spinner("Loading departures..."):
             if refresh:
                 st.session_state["sms_recipient_refresh"] = uuid4().hex
             recipients = load_sms_departures(client_code, selected_date)
@@ -89,7 +89,7 @@ def render() -> None:
         st.error(str(exc))
         return
     except Exception:
-        st.error("Guest SMS could not be loaded. Choose Reload demo departures to try again.")
+        st.error("Guest SMS could not be loaded. Choose Reload departures to try again.")
         return
 
     if refresh:
@@ -179,18 +179,18 @@ def render() -> None:
                 "I confirm this guest should receive this SMS", key=f"sms_single_confirm_{review_key}",
             )
         if st.button(
-            "Simulate SMS", type="primary", key="sms_send_single",
+            "Record SMS preview", type="primary", key="sms_send_single",
             disabled=not (can_send and confirmed),
         ) and selected_guest and can_send and confirmed:
-            with st.spinner("Simulating SMS..."):
+            with st.spinner("Preparing SMS..."):
                 sent, failed = _send_selected(
                     recipients=[selected_guest], template=template,
                     hotel_name=hotel_name, client_code=client_code, mode="on_demand",
                 )
             if sent:
-                st.success("Simulated SMS recorded locally.")
+                st.success("Preview recorded. No SMS was sent.")
             if failed:
-                st.error("The SMS could not be sent. Check the demo recipient and try again.")
+                st.error("The SMS could not be sent. Check the recipient and try again.")
 
     with bulk_tab:
         count = len(selected_guests)
@@ -208,16 +208,16 @@ def render() -> None:
                 key=f"sms_bulk_confirm_{review_key}",
             )
         if st.button(
-            f"Simulate {count} SMS", type="primary", key="sms_send_bulk",
+            f"Record {count} SMS previews", type="primary", key="sms_send_bulk",
             disabled=not (can_send and confirmed),
         ) and can_send and confirmed:
-            with st.spinner("Simulating SMS batch..."):
+            with st.spinner("Preparing SMS batch..."):
                 sent, failed = _send_selected(
                     recipients=selected_guests,
                     template=template, hotel_name=hotel_name,
                     client_code=client_code, mode="bulk",
                 )
             if sent:
-                st.success(f"{sent} simulated SMS messages recorded locally.")
+                st.success(f"{sent} previews recorded. No SMS was sent.")
             if failed:
                 st.warning(f"{failed} message(s) failed. No automatic retry was attempted.")

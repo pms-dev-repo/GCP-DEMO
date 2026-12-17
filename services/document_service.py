@@ -170,10 +170,10 @@ def _compose_guest_document(guest: dict[str, Any], document_kind: str | None):
                 paragraph._element.getparent().remove(paragraph._element)
             arrival = str(guest.get("movement", "")).strip().lower() == "arrivals"
             if arrival and first.text.strip() == "Arrival Standard":
-                first.text = "Welcome to Sandy Lane"
+                first.text = "Welcome to GCP Hotel"
                 use_classic_title(first)
             else:
-                title = "Welcome to Sandy Lane" if arrival else "Your departure from Sandy Lane"
+                title = "Welcome to GCP Hotel" if arrival else "Your departure from GCP Hotel"
                 use_classic_title(first.insert_paragraph_before(title, style="Title"))
     return document, document_prefix
 

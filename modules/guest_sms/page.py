@@ -184,7 +184,7 @@ def render(guests: list[dict[str, Any]]) -> None:
     allow_demo = bool(sms_config.get("allow_demo_numbers", True))
 
     st.markdown("## Guest SMS")
-    st.caption("Send reservation-based SMS campaigns · Demo mode · No messages leave GCP")
+    st.caption("Send reservation-based SMS campaigns")
     st.markdown(
         f'<div class="sms-demo-banner"><strong>NO REPLY · {escape(sender_name)}</strong><span>Simulated workspace. Delivery, billing and carrier traffic are disabled.</span></div>',
         unsafe_allow_html=True,

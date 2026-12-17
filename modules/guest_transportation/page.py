@@ -445,7 +445,7 @@ def _render_transfer_editor(
             _requirement_badge(required, "Pick up" if direction == "Arrival" else "Drop off"),
             unsafe_allow_html=True,
         )
-        st.caption("Read-only · Demo reservation fixture")
+        st.caption("Reservation · Read only")
 
     with st.form(f"transport_editor_{guest_id}"):
         notes = st.text_area(

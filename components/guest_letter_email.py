@@ -1,4 +1,4 @@
-"""Shared email preparation and confirmed delivery for Sandy Lane letters."""
+"""Shared email preparation and confirmed delivery for GCP Hotel letters."""
 from contextlib import nullcontext
 from hashlib import sha256
 from uuid import uuid4
@@ -13,12 +13,12 @@ from services.template_service import staff_scope
 
 
 def render_guest_letter_email(guest: dict, pdf: bytes, *, filename: str, key: str,
-                              subject: str = "Your Sandy Lane letter", module: str = "communications",
+                              subject: str = "Your GCP Hotel letter", module: str = "communications",
                               document: tuple[str, int] | None = None, inline: bool = False) -> None:
     with (nullcontext() if inline else st.expander("Prepare email", expanded=module == "confirmation_letters")):
         recipient = st.text_input("Recipient email", value=guest.get("email") or "", key=f"{key}_to")
         title = st.text_input("Email subject", value=subject, key=f"{key}_subject")
-        body = st.text_area("Email message", value="Please find your Sandy Lane letter attached.",
+        body = st.text_area("Email message", value="Please find your GCP Hotel letter attached.",
                             key=f"{key}_body")
         if not recipient.strip():
             st.caption("Enter the recipient address to prepare the draft.")

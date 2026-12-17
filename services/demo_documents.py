@@ -13,7 +13,7 @@ def build_pdf(title, lines):
     output = BytesIO()
     styles = getSampleStyleSheet()
     styles["Title"].textColor = colors.HexColor("#12304A")
-    story = [Paragraph("GCP · COMMERCIAL DEMO", styles["Heading3"]),
+    story = [Paragraph("GCP Hotel · New York", styles["Heading3"]),
              Paragraph(escape(title), styles["Title"])]
     for line in lines:
         story.extend([Spacer(1, 8), Paragraph(escape(str(line)), styles["BodyText"])])
@@ -24,7 +24,7 @@ def build_pdf(title, lines):
 def build_docx(title, lines):
     document = Document()
     document.add_heading(title, level=0)
-    document.add_paragraph("GCP · COMMERCIAL DEMO")
+    document.add_paragraph("GCP Hotel · New York")
     for line in lines:
         document.add_paragraph(str(line))
     output = BytesIO()
@@ -42,10 +42,7 @@ def build_sandy_lane_letter_pdf(title, content, variant):
     logo.hAlign = "CENTER"
     story = [logo, Spacer(1, 18)]
     if variant == "v2":
-        image = Image(str(LOGO.with_name("sandy_lane_confirmation_resort.jpg")),
-                      width=335, height=180, kind="proportional")
-        image.hAlign = "CENTER"
-        story.extend([image, Spacer(1, 10)])
+        story.append(Paragraph("GCP Hotel · New York", styles["Heading2"]))
     story.append(Paragraph(escape(title), styles["Title"]))
     for paragraph in content.split("\n\n"):
         story.extend([Paragraph(escape(paragraph).replace("\n", "<br/>"), styles["BodyText"]), Spacer(1, 9)])
@@ -58,7 +55,7 @@ def build_registration_pdf(card):
     response = card["response"]
     output = BytesIO()
     styles = getSampleStyleSheet()
-    story = [Paragraph("Registration Card", styles["Title"])]
+    story = [Paragraph("GCP Hotel", styles["Heading2"]), Paragraph("Registration Card", styles["Title"])]
     fields = {
         "Card": card["registration_card_number"], "Guest": guest["full_name"],
         "Confirmation": guest["confirmation_number"], "Arrival": guest["arrival_date"],

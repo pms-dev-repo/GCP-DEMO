@@ -233,7 +233,7 @@ def _render_summary(
 
                 if sent:
                     st.success(
-                        f"Demo email sent to {guest['email']}.",
+                        f"Invitation preview for {guest['email']}.",
                         icon="📧",
                     )
                     st.rerun()
@@ -288,7 +288,7 @@ def _render_history(cards: list[dict[str, Any]]) -> None:
                 "Sent": card.get("sent_at"),
                 "Signed": card.get("completed_at"),
                 "PDF": (card.get("final_document") or {}).get("status", "Pending" if card.get("status") == "Signed" else "—"),
-                "Attachment simulation": (card.get("final_document") or {}).get("attachment_state", "Not ready"),
+                "Attachment preview": (card.get("final_document") or {}).get("attachment_state", "Not ready"),
             }
         )
 

@@ -18,8 +18,8 @@ def load_daily_planner_history(code, day):
         "figures": figures(code, day),
         "arrivals": [_row(g) for g in movements if g["movement"] == "Arrival"],
         "departures": [_row(g) for g in movements if g["movement"] == "Departure"],
-        "celebrations": [{"room_no": "205", "guest_name": "Demo Guest",
-                          "celebration": "Anniversary", "remarks": "Demo amenity"}],
+        "celebrations": [{"room_no": "205", "guest_name": "Jamie Lee",
+                          "celebration": "Anniversary", "remarks": "Welcome amenity"}],
         "synced_at": datetime.combine(day, datetime.min.time(), timezone.utc).isoformat(),
     }
 
@@ -39,7 +39,7 @@ def build_daily_planner_excel(day, figures, arrivals, departures, celebrations):
     for title, entries in (("Figures", figures), ("Arrivals", arrivals),
                            ("Departures", departures), ("Celebrations", celebrations)):
         sheet = workbook.create_sheet(title)
-        sheet.append(["GCP Commercial Demo", day.isoformat()])
+        sheet.append(["GCP Hotel", day.isoformat()])
         if entries:
             columns = list(entries[0])
             sheet.append(columns)

@@ -74,7 +74,7 @@ def render_issued_folios(property_code):
     _, pdf, pages = cached_pdf
     row = rows[index]
     if row["diagnostic"]:
-        st.warning("This fictitious account could not be fully reconciled. This preview is for review only.")
+        st.warning("This account could not be fully reconciled. This preview is for review only.")
     with st.container(height=650):
         st.image(pages, width="stretch")
     prefix = "folio-preview" if row["diagnostic"] else "folio"
@@ -98,7 +98,7 @@ def _render_issued_email(code, row, pdf, filename, search_id):
             st.session_state[recipient_key] = email
             state.pop("review", None)
         recipient = st.text_input("Recipient Email", value=email, key=recipient_key).strip().lower()
-        subject = st.text_input("Subject", value=f"Your Sandy Lane folio · {confirmation}", key=f"{key}_subject").strip()
+        subject = st.text_input("Subject", value=f"Your GCP Hotel folio · {confirmation}", key=f"{key}_subject").strip()
         valid = recipient.count("@") == 1 and recipient.endswith("@example.invalid") and bool(subject)
         review = (recipient, subject, digest) if valid else None
         if not valid:
@@ -116,7 +116,7 @@ def _render_issued_email(code, row, pdf, filename, search_id):
         if st.button("Send Email Now", key=f"{key}_send"):
             track_delivery(code, row, recipient, subject)
             state.pop("review", None)
-            state["result"] = "Email delivery simulated and recorded."
+            state["result"] = "Email preview recorded. No email was sent."
             st.rerun()
 
 
@@ -126,7 +126,7 @@ def render_delivery_tracking(property_code):
     page = st.number_input("History page", min_value=1, value=1, step=1)
     status = st.selectbox("Delivery status on this page", ["All", "Sending", "Sent", "Failed", "Uncertain"])
     rows = delivery_history(property_code, page, confirmation, recipient, status)
-    st.caption("100 attempts per page, newest first. Sent indicates a simulated delivery.")
+    st.caption("100 attempts per page, newest first. Records are local. No email was sent.")
     fields = ("Status", "Confirmation", "Folio", "Window", "Type", "Recipient", "Timestamp", "Actor")
     st.dataframe(pd.DataFrame(rows, columns=fields), hide_index=True)
     for row in rows:

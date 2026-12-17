@@ -82,7 +82,7 @@ def build_type4_pdf(statement):
     ledger_top = max(LEDGER_TOP, 108 + info_height + 24)
     buffer = BytesIO()
     doc = BaseDocTemplate(buffer, pagesize=letter, leftMargin=SIDE_MARGIN, rightMargin=SIDE_MARGIN,
-                          title='Sandy Lane Arrangement Summary per Day', author='GCP', invariant=1)
+                          title='GCP Hotel Arrangement Summary per Day', author='GCP', invariant=1)
     frame = Frame(SIDE_MARGIN, PAGE_HEIGHT - LEDGER_BOTTOM, width,
                   LEDGER_BOTTOM - ledger_top, leftPadding=0, rightPadding=0,
                   topPadding=0, bottomPadding=0, id='Type4Ledger')
@@ -91,7 +91,7 @@ def build_type4_pdf(statement):
         canvas.saveState()
         canvas.setFillColor(INK)
         canvas.setFont('Times-Roman', 20)
-        canvas.drawString(SIDE_MARGIN, PAGE_HEIGHT - 35, 'SANDY LANE')
+        canvas.drawString(SIDE_MARGIN, PAGE_HEIGHT - 35, 'GCP HOTEL')
         canvas.setFont('Helvetica', 7)
         canvas.drawRightString(PAGE_WIDTH - SIDE_MARGIN, PAGE_HEIGHT - 32, 'GCP | GUEST SERVICES')
         canvas.setStrokeColor(INK)

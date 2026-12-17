@@ -1,7 +1,6 @@
 import streamlit as st
 
 from components.administration_v2 import render_administration
-from components.authentication import render_auth_gate
 from components.header import render_header
 from components.sidebar import render_sidebar
 from core.config import get_active_client_code, load_client_config
@@ -29,8 +28,8 @@ st.set_page_config(page_title="GCP — Guest Communication Platform", page_icon=
 if st.query_params.get("demo") == "transportation" and "active_page" not in st.session_state:
     st.session_state.update(demo_authenticated=True, active_client_code="harbor_demo",
                             active_page="guest_transportation")
-if not render_auth_gate():
-    st.stop()
+# Public fictional session. All delivery and reservation providers remain local.
+st.session_state.demo_authenticated = True
 
 if registration_token := st.query_params.get("registration_token"):
     render_guest_registration_form(registration_token)
@@ -43,7 +42,7 @@ render_header()
 with st.sidebar:
     render_sidebar()
 
-st.caption("Commercial demo · Fictitious data · Simulated delivery")
+
 code = get_active_client_code()
 guests = reservations(code)
 page = st.session_state.active_page
@@ -60,7 +59,7 @@ elif page == "registration_cards":
 elif page == "settings":
     st.title("Settings")
     st.write(f"Property · {load_client_config()['client']['name']}")
-    st.write("Mode · Fictitious fixtures and session storage")
+    st.write("Storage · Current session")
 elif page == "about":
     st.title("About GCP")
     st.write("Guest Communication Platform brings together guest communications and front desk workflows.")

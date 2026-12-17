@@ -343,18 +343,18 @@ def render(guests: list[dict[str, Any]] | None = None) -> None:
             <div>
                 <div class="dashboard-eyebrow">EXECUTIVE WORKSPACE</div>
                 <h1>{escape(greeting)}, {escape(hotel_name)}</h1>
-                <p>Business Date · {anchor:%B %d, %Y} · 200 rooms &middot; {escape(config['client']['name'])}</p>
+                <p>Business Date · {anchor:%B %d, %Y} · 200 rooms &middot; New York</p>
             </div>
-            <div class="dashboard-property-chip">● Demo Data</div>
+            <div class="dashboard-property-chip">GCP Hotel</div>
         </section>
         """,
         unsafe_allow_html=True,
     )
 
     performance.render(anchor, client_code, guests)
-    with st.expander("Daily Figures · separate 114-room planner sample"):
+    with st.expander("Daily Figures · 114-room planner"):
         _render_daily_figures(client_code)
-    with st.expander("Operational modules & management tools · module samples"):
+    with st.expander("Operational modules & management tools"):
         _render_modules(client_code, config, guests)
 
 

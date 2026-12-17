@@ -102,7 +102,7 @@ def _render_branding() -> None:
 
 def _render_hotel_selector() -> None:
     if st.session_state.get("active_page") == "guest_transportation" and not st.session_state.get("original_planner"):
-        st.markdown('<div class="gcp-hotel-selector-label">DEMO PROPERTY</div><div style="color:white">GCP Hotel · New York</div>', unsafe_allow_html=True)
+        st.markdown('<div class="gcp-hotel-selector-label">PROPERTY</div><div style="color:white">GCP Hotel · New York</div>', unsafe_allow_html=True)
         return
     user = current_user()
     clients = get_clients_for_hotel_id(user.hotel_id) if user else []
@@ -137,7 +137,7 @@ def _render_hotel_selector() -> None:
         "Active hotel",
         options=codes,
         index=codes.index(active_code),
-        format_func=lambda code: code_to_name[code],
+        format_func=lambda code: code_to_name[code] + (" · Midtown" if code == "coral_demo" else " · Downtown"),
         key="hotel_selector",
         label_visibility="collapsed",
     )
@@ -226,6 +226,7 @@ def render_sidebar() -> None:
     if user:
         st.markdown('<div class="gcp-sidebar-divider"></div>', unsafe_allow_html=True)
         st.caption(f"{user.full_name} · {user.role}")
-        if st.button("Sign out", use_container_width=True, key="gcp_sign_out"):
+        st.caption("Demonstration environment · Fictional guests · No messages are delivered.")
+        if st.button("Reset session", use_container_width=True, key="gcp_sign_out"):
             sign_out()
             st.rerun()

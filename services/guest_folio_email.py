@@ -74,7 +74,7 @@ def recipient_contact(snapshot):
 
 
 def folio_subject(confirmation):
-    return "Sandy Lane Folio \u2014 Confirmation " + str(confirmation)
+    return "GCP Hotel Folio \u2014 Confirmation " + str(confirmation)
 
 
 def profile_email(profile):
@@ -123,7 +123,7 @@ def prepare_email(recipient, subject, pdf, *, test_mode=True):
             'attachment_sha256': hashlib.sha256(pdf).hexdigest(), 'sent': False}
 
 
-ATTACHMENT_BODY = "Please find your Sandy Lane folio attached.\n\nKind regards,\nSandy Lane"
+ATTACHMENT_BODY = "Please find your GCP Hotel folio attached.\n\nKind regards,\nGCP Hotel"
 
 
 def delivery_available():

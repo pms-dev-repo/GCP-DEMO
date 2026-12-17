@@ -110,12 +110,12 @@ def render_header() -> None:
     if user is not None:
         initials = "".join(part[0] for part in user.full_name.split()[:2]).upper()
         profile_html = (
-            '<button type="button" class="gcp-user gcp-profile-sign-out" title="Sign out">'
+            '<button type="button" class="gcp-user gcp-profile-sign-out" title="Reset session">'
             f'<span class="gcp-avatar" aria-hidden="true">{escape(initials)}</span>'
             '<span class="gcp-user-info">'
             f'<span class="gcp-username">{escape(user.full_name)}</span>'
             f'<span class="gcp-user-role">{escape(user.role)}</span>'
-            '</span><span class="gcp-sign-out-label">Sign out</span></button>'
+            '</span><span class="gcp-sign-out-label">Reset session</span></button>'
         )
 
     logo_path = BASE_DIR / "assets" / "gcp_logo_vector.svg"

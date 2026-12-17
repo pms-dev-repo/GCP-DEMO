@@ -12,7 +12,7 @@ from utils.state import reset_client_state
 class DemoUser:
     id: str = "demo-host"
     hotel_id: str = "demo"
-    full_name: str = "Demo Host"
+    full_name: str = "Hotel Host"
     role: str = "Hotel Admin"
 
 
@@ -49,7 +49,7 @@ def require_hotel_admin():
 
 def _staff():
     return store().setdefault("staff_accounts", {
-        "demo-host": {"id": "demo-host", "full_name": "Demo Host", "email": "staff@example.invalid",
+        "demo-host": {"id": "demo-host", "full_name": "Hotel Host", "email": "staff@example.invalid",
                       "role": "Hotel Admin", "status": "Active"},
         "demo-manager": {"id": "demo-manager", "full_name": "Jordan Demo", "email": "jordan@example.invalid",
                          "role": "Manager", "status": "Active", "invitation_state": "Pending"},

@@ -45,7 +45,7 @@ def assignment(m, guest, kind, ctx, existing=None):
         return
     offset = 45
     if not pickup:
-        with st.expander("Travel and airport buffers · simulated"):
+        with st.expander("Travel and airport buffers"):
             travel = st.number_input(
                 "Travel minutes", 0, 300, 45 if airport == "LGA" else 60
             )
@@ -54,7 +54,7 @@ def assignment(m, guest, kind, ctx, existing=None):
     suggestion = datetime.combine(day, scheduled) + offset * MIN
     clock = c.time_input("Pickup time", r.get("start", suggestion).time(), step=60)
     st.caption(
-        f"Suggested pickup · {suggestion:%b %d %H:%M} · Demo estimate only. Pickup must be on {day}."
+        f"Suggested pickup · {suggestion:%b %d %H:%M} · Estimated travel time. Pickup must be on {day}."
     )
     a, b, c = st.columns(3)
     hotel, terminal = "GCP Hotel", airport + " Airport"

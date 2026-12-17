@@ -22,7 +22,7 @@ from services.database import DatabaseConfigurationError
 
 
 SANDY_LANE_LOGO_PATH = (
-    Path(__file__).resolve().parents[2] / "assets" / "sandy_lane_logo.png"
+    Path(__file__).resolve().parents[2] / "assets" / "gcp_logo.png"
 )
 
 
@@ -133,7 +133,7 @@ def build_guest_folio_pdf(
     )
     logo = (
         Image(str(SANDY_LANE_LOGO_PATH), width=44 * mm, height=27 * mm)
-        if property_name == "Sandy Lane" and SANDY_LANE_LOGO_PATH.is_file()
+        if property_name == "GCP Hotel" and SANDY_LANE_LOGO_PATH.is_file()
         else Paragraph(escape(property_name), styles["Heading2"])
     )
     header = Table(
@@ -179,7 +179,7 @@ def render_guest_folios(property_code: str, property_name: str) -> None:
 
 def render_legacy_guest_folios(property_code: str, property_name: str) -> None:
     st.subheader("Guest Folios")
-    st.caption("Search by guest name, room, folio number, or checkout date. Email delivery is a simulation only and does not send an email.")
+    st.caption("Search by guest name, room, folio number, or checkout date. ")
     checkout_date = st.date_input(
         "Checkout date",
         value=None,
@@ -269,17 +269,17 @@ def render_legacy_guest_folios(property_code: str, property_name: str) -> None:
         )
     with email_column:
         recipient = st.text_input(
-            "Recipient email for simulation",
+            "Preview recipient",
             value=_simulated_email(bill_no),
             help="Fictitious email generated for this folio. It can be edited for the simulation.",
             key=f"guest_folios_email_{bill_no}",
         ).strip()
         if st.button(
-            "Simulate email delivery",
+            "Record email preview",
             disabled=not recipient,
             use_container_width=True,
             key=f"guest_folios_simulate_email_{bill_no}",
         ):
             st.success(
-                f"Simulation complete: folio {bill_no} would be sent to {recipient}. No email was sent."
+                f"Folio {bill_no} would be sent to {recipient}. No email was sent."
             )

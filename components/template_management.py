@@ -13,7 +13,7 @@ DEMO_TEMPLATES: list[dict[str, Any]] = [
         "event_type": "Guest Arrival",
         "language": "English",
         "status": "Active",
-        "subject": "Welcome to Sandy Lane",
+        "subject": "Welcome to GCP Hotel",
         "updated": "Today",
         "content": (
             "Dear {{salutation}} {{guest_name}},\n\n"
@@ -48,7 +48,7 @@ DEMO_TEMPLATES: list[dict[str, Any]] = [
         "event_type": "Birthday",
         "language": "English",
         "status": "Active",
-        "subject": "Happy Birthday from Sandy Lane",
+        "subject": "Happy Birthday from GCP Hotel",
         "updated": "Jul 24",
         "content": (
             "Dear {{salutation}} {{guest_name}},\n\n"
@@ -81,7 +81,7 @@ DEMO_TEMPLATES: list[dict[str, Any]] = [
         "event_type": "VIP Arrival",
         "language": "English",
         "status": "Active",
-        "subject": "A Special Welcome to Sandy Lane",
+        "subject": "A Special Welcome to GCP Hotel",
         "updated": "Jul 20",
         "content": (
             "Dear {{salutation}} {{guest_name}},\n\n"
@@ -322,7 +322,7 @@ def _render_template_details(template: dict[str, Any]) -> None:
         template["content"]
         .replace("{{salutation}}", "Dr.")
         .replace("{{guest_name}}", "Helen Young")
-        .replace("{{hotel_name}}", "Sandy Lane")
+        .replace("{{hotel_name}}", "GCP Hotel")
         .replace("{{room_number}}", "327")
         .replace("{{confirmation_number}}", "3000011")
         .replace("{{arrival_date}}", "26 July 2026")

@@ -153,7 +153,7 @@ def reports(m, day, rows):
     if not data:
         st.info("No matching services.")
         return
-    title = f"GCP Hotel | {name} | {day} | Demo rates, no OPERA postings"
+    title = f"GCP Hotel | {name} | {day} | Unposted rates"
     st.caption(
         "Filtered services · Fictional booked rates in USD · Cancelled trips excluded from revenue and utilization."
     )

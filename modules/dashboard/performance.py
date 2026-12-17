@@ -113,7 +113,7 @@ def render(anchor, code, guests):
         rows = d.forecast(anchor, code)
         f = d.summarize(rows)
         plain(
-            "Seven days · Simulated on-the-books data",
+            "Seven days · On-the-books revenue",
             ["Projected Room Revenue", "Forecast Occupancy", "Forecast ADR"],
             [usd(f["rooms"]), f"{f['occupancy']:.1f}%", f"${f['adr']:,.2f}"],
         )
@@ -133,7 +133,7 @@ def render(anchor, code, guests):
     with operations:
         day = today(code)
         st.caption(
-            f"Module sample · {day:%b %d, %Y} · In House Rooms uses the hotel business date."
+            f"{day:%b %d, %Y} · In House Rooms uses the hotel business date."
         )
         rooms = figures(code)[0]
         plain(
@@ -162,7 +162,7 @@ def render(anchor, code, guests):
                 actions.count("Folio email"),
             ],
         )
-        st.caption("Simulated sends in this property session.")
+        st.caption("Communication activity in this session.")
         trips = [
             g
             for g in load_transportation_guests(code)

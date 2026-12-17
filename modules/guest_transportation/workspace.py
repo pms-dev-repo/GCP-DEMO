@@ -251,7 +251,7 @@ def planner(m, rows, ctx):
             f"#### {r['full_name']}  ·  {r['confirmation_number']}  {r['vip_code']}"
         )
         st.caption(
-            "OPERA Transportation Functionality · simulated reservation view · read only"
+            "OPERA Transportation Functionality · reservation view · read only"
         )
         st.write(
             f"{r['movement']} · {r['day']} · {'Transfer cancelled' if r['status'] == 'Cancelled' else 'Airport transfer required'} · {t['station']} · {t['transport_number']} · {t['eta']} · {t['opera_notes']}"
@@ -446,7 +446,7 @@ def timeline(m, day, rows):
 def communications(m, r):
     from services.dispatch import message, send
 
-    with st.expander("Guest communications · demo only"):
+    with st.expander("Guest communications"):
         channel = st.radio(
             "Preview", ["SMS", "Email", "Transportation Confirmation"], horizontal=True
         )
@@ -479,7 +479,7 @@ def flights(m, rows, ctx):
     from services.dispatch import proposal, simulate
 
     st.caption(
-        "Simulated · JFK John F. Kennedy International · EWR Newark Liberty International · LGA LaGuardia · Local airport times in New York"
+        "JFK John F. Kennedy International · EWR Newark Liberty International · LGA LaGuardia · Local airport times in New York"
     )
     query = (
         st.text_input("Search flights by number, airline or airport").strip().casefold()
@@ -644,15 +644,15 @@ def render(code):
     else:
         heading.title("Guest Transportation")
         heading.caption(
-            "GCP Hotel · New York · Connected Transportation Management for Hotels · Simulated OPERA Cloud"
+            "GCP Hotel · New York · Connected Transportation Management for Hotels · OPERA Cloud"
         )
     with sync_panel:
         latest = m.log[0]
         with st.expander(
-            f"OPERA Cloud · Simulated   /   Transportation Functionality   /   Last sync {latest['New York']}"
+            f"OPERA Cloud · Session preview   /   Transportation Functionality   /   Last sync {latest['New York']}"
         ):
             st.caption(
-                "GCP Hotel · America/New_York · Success · OPERA simulation covers requirement, airport transfer, carrier, flight, ETA, station, source and notes. Dispatch, pickup times, rates and messages remain in GCP."
+                "GCP Hotel · America/New_York · Reservation fields include requirement, airport transfer, carrier, flight, ETA, station, source and notes. Dispatch, pickup times, rates and messages remain in GCP."
             )
             st.button("Sync with OPERA", on_click=m.sync)
             table(m.log)
